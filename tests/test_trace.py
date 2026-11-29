@@ -30,6 +30,21 @@ def test_reorder_changes_root():
     assert merkle_root(leaves) != merkle_root(leaves[::-1])
 
 
+def test_verify_detects_tampered_episode_header():
+    """The trace root must commit to the outcome fields stored in episode.json."""
+    ep = _episode()
+    root = ep.trace_root
+    assert verify_episode(ep)
+
+    ep.success = not ep.success
+    assert not verify_episode(ep), "a forged success flag still verifies"
+    assert ep.trace_root == root, "verify must not rewrite the episode it checks"
+
+    ep.success = not ep.success
+    ep.falls = 41
+    assert not verify_episode(ep), "a forged fall count still verifies"
+
+
 def test_chain_payload_has_hashes_not_video():
     ep = _episode()
     p = ChainSink.anchor_payload(ep)
