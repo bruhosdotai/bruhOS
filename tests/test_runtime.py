@@ -38,6 +38,17 @@ def test_fall_mid_skill_recovers_and_resumes():
     assert ep.success and "in_box:red_block" in body.world.events
 
 
+def test_initial_fall_is_counted_in_episode_falls():
+    """A fall detected before the first plan step still belongs in ep.falls."""
+    world = World.tabletop()
+    world.fallen, world.fell_forward = True, False
+    ep = Runtime(SimBody(world), RulesPlanner()).run("Wave hello.")
+    assert ep.falls == 1
+    assert ep.recoveries == 1
+    assert any(s.kind == "recovery" for s in ep.steps)
+    assert ep.success and ep.end_reason == "completed"
+
+
 def test_unregistered_skill_from_brain_never_reaches_body():
     body = SimBody()
     ep = Runtime(body, FixedPlanner([SkillCall("wave"), SkillCall("moonwalk")])).run("Dance.")
