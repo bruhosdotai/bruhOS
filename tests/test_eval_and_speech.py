@@ -29,6 +29,14 @@ def test_recovery_reported_separately():
     assert 0 <= s["completion_rate"] <= 1
 
 
+def test_initial_fall_is_not_counted_twice_in_eval():
+    prompts = [{"text": "Wave hello.",
+                "world": {"fallen": True, "fell_forward": False},
+                "expect": ["success"]}]
+    r = run_eval(RulesPlanner, prompts=prompts)
+    assert r.summary()["falls"] == 1
+
+
 def test_english_is_default():
     assert SpeechConfig().language == "en"
 
