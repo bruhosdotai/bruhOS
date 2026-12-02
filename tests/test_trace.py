@@ -47,3 +47,28 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_trace_writer_rejects_path_traversal(tmp_path):
+    import pytest
+    from bruhos.trace.writer import TraceWriter
+
+    writer = TraceWriter(tmp_path / "traces")
+    for bad_id in ("", ".", "..", "../escape", "a/b", "a\\b", "/abs/path", "bad\x00id"):
+        ep = _episode()
+        ep.episode_id = bad_id
+        with pytest.raises(ValueError):
+            writer.write(ep)
+    assert not (tmp_path / "escape").exists()
+
+
+def test_load_episode_skips_blank_lines(tmp_path):
+    from bruhos.trace.writer import TraceWriter
+
+    ep = _episode()
+    d = TraceWriter(tmp_path).write(ep)
+    with (d / "steps.jsonl").open("a") as f:
+        f.write("\n   \n")
+    loaded = load_episode(d)
+    assert len(loaded.steps) == len(ep.steps)
+    assert verify_episode(loaded)

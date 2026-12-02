@@ -13,7 +13,13 @@ class TraceWriter:
         self.root = Path(root)
 
     def write(self, ep: Episode) -> Path:
-        d = self.root / ep.episode_id
+        ep_id = ep.episode_id
+        if not ep_id or ep_id in (".", "..") or "/" in ep_id or "\\" in ep_id or "\x00" in ep_id:
+            raise ValueError(f"invalid episode_id: {ep_id!r}")
+        root_resolved = self.root.resolve()
+        d = (self.root / ep_id).resolve()
+        if d.parent != root_resolved:
+            raise ValueError(f"episode_id escapes trace root: {ep_id!r}")
         d.mkdir(parents=True, exist_ok=True)
         with (d / "steps.jsonl").open("w") as f:
             for s in ep.steps:
@@ -28,6 +34,8 @@ def load_episode(path: str | Path) -> Episode:
     steps = []
     with (d / "steps.jsonl").open() as f:
         for line in f:
+            if not line.strip():
+                continue
             s = json.loads(line)
             steps.append(Step(index=s["index"], t=s["t"], call=s["call"], outcome=s["outcome"],
                               obs_before=s["obs_before"], obs_after=s["obs_after"],
