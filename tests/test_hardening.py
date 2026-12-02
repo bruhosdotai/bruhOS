@@ -116,3 +116,31 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+@pytest.mark.parametrize("url", [
+    " http://evil.example/v1",
+    "\tws://203.0.113.9:9100",
+    "ftp://evil.example/v1",
+    "evil.example/v1",
+    "",
+])
+def test_require_secure_rejects_whitespace_prefixed_and_non_tls_schemes(url):
+    from bruhos._net import require_secure
+
+    with pytest.raises(ValueError, match="cleartext"):
+        require_secure(url, "the API key")
+
+
+@pytest.mark.parametrize("url", [
+    "https://api.example.com/v1",
+    " https://api.example.com/v1 ",
+    "wss://bridge.example.com/ws",
+    "http://127.0.0.1:8000/v1",
+    " http://localhost:8000/v1",
+    "ws://[::1]:9100",
+])
+def test_require_secure_allows_tls_and_loopback(url):
+    from bruhos._net import require_secure
+
+    require_secure(url, "the API key")
