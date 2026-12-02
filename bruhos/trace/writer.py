@@ -8,12 +8,29 @@ from pathlib import Path
 from bruhos.schemas import Episode, Step
 
 
+def _safe_episode_dir(root: Path, episode_id: str) -> Path:
+    if (
+        not isinstance(episode_id, str)
+        or not episode_id
+        or episode_id in {".", ".."}
+        or "/" in episode_id
+        or "\\" in episode_id
+        or "\x00" in episode_id
+    ):
+        raise ValueError(f"unsafe episode_id: {episode_id!r}")
+    base = root.resolve()
+    target = (base / episode_id).resolve()
+    if target.parent != base:
+        raise ValueError(f"unsafe episode_id: {episode_id!r}")
+    return root / episode_id
+
+
 class TraceWriter:
     def __init__(self, root: str | Path = "traces"):
         self.root = Path(root)
 
     def write(self, ep: Episode) -> Path:
-        d = self.root / ep.episode_id
+        d = _safe_episode_dir(self.root, ep.episode_id)
         d.mkdir(parents=True, exist_ok=True)
         with (d / "steps.jsonl").open("w") as f:
             for s in ep.steps:
