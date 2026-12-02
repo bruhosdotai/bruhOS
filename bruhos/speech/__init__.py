@@ -20,6 +20,13 @@ class SpeechConfig:
     def __post_init__(self) -> None:
         if self.language != "en" and not self.allow_non_english:
             raise ValueError(f"bruhOS is English-first; language={self.language!r} needs allow_non_english=True")
+        if (
+            not isinstance(self.tts_voice, str)
+            or not self.tts_voice
+            or self.tts_voice.startswith("-")
+            or any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in self.tts_voice)
+        ):
+            raise ValueError(f"invalid tts_voice: {self.tts_voice!r}")
 
 
 class ASR(ABC):
