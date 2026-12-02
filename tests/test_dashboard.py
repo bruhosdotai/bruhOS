@@ -81,3 +81,50 @@ def test_invalid_timestamp_does_not_break_status_json(tmp_path, timestamp):
     assert data['episodes'] == []
     assert data['skipped'] == 1
     json.dumps(data, allow_nan=False)
+
+
+@pytest.mark.parametrize('bad_host', [
+    'evil.com',
+    'evil.com@127.0.0.1:8765',
+    '127.0.0.1/evil',
+    'localhost?x=1',
+    '[invalid',
+    '127.0.0.1:notaport',
+    '',
+])
+def test_malformed_or_non_loopback_host_header_rejected_with_421(tmp_path, bad_host):
+    from http.client import HTTPConnection
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, root=tmp_path))
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        conn = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+        conn.putrequest('GET', '/status', skip_host=True)
+        if bad_host:
+            conn.putheader('Host', bad_host)
+        conn.endheaders()
+        resp = conn.getresponse()
+        resp.read()
+        conn.close()
+        assert resp.status == 421
+    finally:
+        server.shutdown();server.server_close();worker.join(2)
+
+
+@pytest.mark.parametrize('good_host', ['127.0.0.1:8765', 'localhost', '[::1]:8765'])
+def test_valid_loopback_host_header_allowed(tmp_path, good_host):
+    from http.client import HTTPConnection
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, root=tmp_path))
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    try:
+        conn = HTTPConnection('127.0.0.1', server.server_port, timeout=5)
+        conn.putrequest('GET', '/status', skip_host=True)
+        conn.putheader('Host', good_host)
+        conn.endheaders()
+        resp = conn.getresponse()
+        resp.read()
+        conn.close()
+        assert resp.status == 200
+    finally:
+        server.shutdown();server.server_close();worker.join(2)
