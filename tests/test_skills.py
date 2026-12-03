@@ -40,3 +40,14 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+def test_bool_and_non_string_args_rejected():
+    with pytest.raises(SkillError, match="expected float"):
+        validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": True}))
+    with pytest.raises(SkillError, match="expected str"):
+        validate(SkillCall("walk_toward", {"target": None}))
+    with pytest.raises(SkillError, match="expected str"):
+        validate(SkillCall("walk_toward", {"target": {"name": "box"}}))
+    with pytest.raises(SkillError, match="expected str"):
+        validate(SkillCall("walk_toward", {"target": True}))
