@@ -38,6 +38,11 @@ def test_config_for_rules_brain_rejects_leftover_settings():
         _brain(None, cfg)
 
 
+def test_rules_override_ignores_settings_for_the_config_brain():
+    cfg = {"brain": {"name": "openai", "model": "gpt-4o-mini"}}
+    assert isinstance(_brain("rules", cfg), RulesPlanner)
+
+
 def test_shipped_configs_still_build_their_brains():
     for path in sorted((ROOT / "configs").glob("*.toml")):
         with open(path, "rb") as f:
