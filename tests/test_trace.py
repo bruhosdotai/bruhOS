@@ -47,3 +47,44 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_close_drains_then_stops_the_worker():
+    import threading
+
+    from bruhos.trace import SinkDispatcher
+    from bruhos.trace.sinks import Sink
+
+    done = threading.Event()
+
+    class SlowSink(Sink):
+        name = "slow"
+
+        def emit(self, ep):
+            done.wait(5)
+            return {"path": "x"}
+
+    d = SinkDispatcher([SlowSink()])
+    ep = _episode()
+    d.submit(ep)
+    closer = threading.Thread(target=d.close)
+    closer.start()
+    done.set()                       # the queued episode is still delivered
+    closer.join(5)
+    assert not closer.is_alive()     # close returned once the queue drained
+    assert not d._t.is_alive()       # and the worker thread has stopped
+    assert d.receipts == [(ep.episode_id, "slow", {"path": "x"})]
+    assert d.flush(0)                # the queue accounting is balanced
+    d.close()                        # a second close is a no-op
+
+
+def test_submit_after_close_is_refused_not_dropped():
+    import pytest
+
+    from bruhos.trace import SinkDispatcher
+
+    d = SinkDispatcher([LocalSink(".")])
+    d.close()
+    with pytest.raises(RuntimeError, match="closed"):
+        d.submit(_episode())
+    assert d.receipts == []
