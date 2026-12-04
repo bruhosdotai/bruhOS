@@ -92,6 +92,10 @@ class OpenAICompatPlanner(Planner):
             headers["Authorization"] = f"Bearer {self.api_key}"
         raw = self.transport(f"{self.base_url}/chat/completions", headers, json.dumps(payload).encode(), self.timeout)
         content = json.loads(raw)["choices"][0]["message"]["content"]
+        if isinstance(content, list):
+            # Some OpenAI-compatible servers return content as parts, not a string.
+            content = "".join(part["text"] for part in content
+                              if isinstance(part, dict) and isinstance(part.get("text"), str))
         return parse_plan(content)
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
