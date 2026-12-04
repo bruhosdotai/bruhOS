@@ -22,6 +22,7 @@ class Arg:
     required: bool = False
     choices: tuple[Any, ...] | None = None
     default: Any = None
+    minimum: float | None = None    # inclusive lower bound for numeric args
     doc: str = ""
 
 
@@ -40,6 +41,7 @@ class SkillSpec:
                 k: {"type": a.type.__name__, "required": a.required,
                     **({"choices": list(a.choices)} if a.choices else {}),
                     **({"default": a.default} if a.default is not None else {}),
+                    **({"minimum": a.minimum} if a.minimum is not None else {}),
                     **({"doc": a.doc} if a.doc else {})}
                 for k, a in self.args.items()
             },
@@ -84,12 +86,16 @@ def validate(call: SkillCall) -> SkillCall:
                 out[k] = a.default
             continue
         v = call.args[k]
+        if isinstance(v, bool) and a.type in (int, float):
+            raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}")
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
             raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}") from e
         if isinstance(v, float) and not math.isfinite(v):
             raise SkillError(f"{call.skill}.{k}: must be a finite number, got {v!r}")
+        if a.minimum is not None and v < a.minimum:
+            raise SkillError(f"{call.skill}.{k}: must be >= {a.minimum}, got {v!r}")
         if a.choices and v not in a.choices:
             raise SkillError(f"{call.skill}.{k}: {v!r} not in {list(a.choices)}")
         out[k] = v
