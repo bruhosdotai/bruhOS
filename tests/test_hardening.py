@@ -54,6 +54,28 @@ def test_huge_int_from_float_is_rejected():
         validate(SkillCall("follow_line", {"steps": float("inf")}))
 
 
+def test_sim_kick_without_ball_in_reach_returns_false():
+    # _kick() used to return True and record a kick event even with no ball
+    # in reach: a vacuous success at the Body.act contract level (base.py:
+    # "Returns False if the body could not run it"), same class as _p_grab
+    # returning False with nothing in reach. Skill-level propagation (kick
+    # failing when act() is False) is covered by open PR #276.
+    from bruhos.sim.kinematic import SimBody, World
+
+    for world in (World(objects=[]), World.tabletop()):
+        body = SimBody(world)
+        assert body.act("kick_right") is False
+        assert body.world.events == []
+
+
+def test_sim_kick_with_ball_in_reach_still_kicks():
+    from bruhos.sim.kinematic import SimBody, World, WorldObject
+
+    body = SimBody(World(objects=[WorldObject("ball", "yellow", 0.1, 0.0)]))
+    assert body.act("kick_left") is True
+    assert body.world.events == ["kick:left", "kicked:yellow_ball"]
+
+
 def test_espeak_text_never_becomes_an_option(monkeypatch):
     calls = []
     monkeypatch.setattr(speech.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
