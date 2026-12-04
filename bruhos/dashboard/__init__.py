@@ -23,6 +23,16 @@ SUMMARY_FIELDS = (
 TRACE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError)
 
 
+def _valid_header(header):
+    return (
+        all(isinstance(header[field], str) for field in
+            ('episode_id', 'instruction', 'body', 'brain', 'end_reason', 'trace_root'))
+        and type(header['success']) is bool
+        and type(header['recoveries']) is int
+        and header['recoveries'] >= 0
+    )
+
+
 def status_data(root):
     candidates, episodes = [], []
     skipped = 0
@@ -35,6 +45,8 @@ def status_data(root):
             started = header['started_at']
             if type(started) not in (int, float) or not math.isfinite(started):
                 raise ValueError('Invalid episode timestamp')
+            if not _valid_header(header):
+                raise ValueError('Invalid episode summary')
             json.dumps(header, allow_nan=False)
             candidates.append((started, path.parent))
         except TRACE_ERRORS:
