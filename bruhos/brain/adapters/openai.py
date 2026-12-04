@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.error
 import urllib.request
@@ -42,6 +43,19 @@ MAX_RESPONSE_BYTES = 4 << 20
 PLACEHOLDER_KEYS = ("", "EMPTY")
 
 
+def check_timeout(timeout: float) -> float:
+    """A planner timeout the transport can actually use, checked at load."""
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        raise ValueError(f"timeout must be a positive finite number, got {timeout!r}")
+    try:
+        value = float(timeout)
+    except OverflowError:
+        raise ValueError(f"timeout must be a positive finite number, got {timeout!r}") from None
+    if not math.isfinite(value):
+        raise ValueError(f"timeout must be a positive finite number, got {timeout!r}")
+    return value
+
+
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with _opener.open(req, timeout=timeout) as r:
@@ -62,7 +76,7 @@ class OpenAICompatPlanner(Planner):
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
         if self.api_key not in PLACEHOLDER_KEYS:
             require_secure(self.base_url, "the API key", allow_insecure)
-        self.timeout = timeout
+        self.timeout = check_timeout(timeout)
         self.json_mode = json_mode
         self.transport = transport or http_post
         self.version = f"{self.name}:{self.model}"
