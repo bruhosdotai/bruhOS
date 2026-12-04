@@ -35,6 +35,13 @@ def test_unknown_action_key_is_rejected_at_load(tmp_path):
         TonyPiBody(cfg)
 
 
+@pytest.mark.parametrize("value", ["", 123])
+def test_unusable_action_value_is_rejected_at_load(tmp_path, value):
+    cfg = _cfg(tmp_path, {"stand_up_front": value})
+    with pytest.raises(ValueError, match="stand_up_front"):
+        TonyPiBody(cfg)
+
+
 def test_valid_action_keys_load_and_dispatch(tmp_path):
     body = TonyPiBody(_cfg(tmp_path, {"forward": "go_forward", "stand_up_front": "stand_up_front"}))
     assert body.actions["stand_up_front"] == "stand_up_front"
