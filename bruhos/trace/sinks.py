@@ -97,13 +97,15 @@ class SinkDispatcher:
         self.receipts: list[tuple[str, str, dict[str, Any] | str]] = []
         self._q: queue.Queue[Episode | None] = queue.Queue()
         self._closed = False
+        self._lock = threading.Lock()
         self._t = threading.Thread(target=self._run, name="bruhos-sinks", daemon=True)
         self._t.start()
 
     def submit(self, ep: Episode) -> None:
-        if self._closed:
-            raise RuntimeError("SinkDispatcher is closed; the episode would never reach a sink")
-        self._q.put(ep)
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("SinkDispatcher is closed; the episode would never reach a sink")
+            self._q.put(ep)
 
     def _run(self) -> None:
         while True:
@@ -127,8 +129,9 @@ class SinkDispatcher:
 
     def close(self) -> None:
         """Drain what is queued, then stop the worker. Idempotent; later submits raise."""
-        if self._closed:
-            return
-        self._closed = True
-        self._q.put(None)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._q.put(None)
         self._t.join()
