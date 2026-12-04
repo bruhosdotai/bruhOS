@@ -54,8 +54,11 @@ def _sinks(cfg: dict[str, Any], traces: str | None):
     trace = cfg.get("trace", {})
     root = traces or trace.get("root", "traces")
     builders = {"local": lambda: LocalSink(root), "ipfs": IpfsSink, "chain": ChainSink}
+    names = trace.get("sinks", ["local"])
+    if not names:
+        raise SystemExit("[trace] sinks must name at least one sink (local | ipfs | chain)")
     sinks = []
-    for name in trace.get("sinks", ["local"]):
+    for name in names:
         if name not in builders:
             raise SystemExit(f"unknown trace sink {name!r} (local | ipfs | chain)")
         sinks.append(builders[name]())

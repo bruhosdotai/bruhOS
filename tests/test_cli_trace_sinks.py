@@ -47,6 +47,11 @@ def test_root_and_cli_override_reach_local_sink(tmp_path):
     d.close()
 
 
+def test_empty_sink_list_is_rejected_at_startup():
+    with pytest.raises(SystemExit, match="at least one sink"):
+        _sinks({"trace": {"sinks": []}}, None)
+
+
 def test_unknown_sink_name_is_rejected_at_startup():
     with pytest.raises(SystemExit, match="unknown trace sink"):
         _sinks({"trace": {"sinks": ["bogus"]}}, None)
