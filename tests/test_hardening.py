@@ -54,6 +54,13 @@ def test_huge_int_from_float_is_rejected():
         validate(SkillCall("follow_line", {"steps": float("inf")}))
 
 
+def test_negative_follow_line_steps_are_rejected():
+    # A negative step count used to report "followed 0 steps" as success
+    # without moving.
+    with pytest.raises(SkillError, match="at least"):
+        validate(SkillCall("follow_line", {"steps": -1}))
+
+
 def test_espeak_text_never_becomes_an_option(monkeypatch):
     calls = []
     monkeypatch.setattr(speech.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
