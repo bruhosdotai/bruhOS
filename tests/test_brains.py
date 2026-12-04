@@ -58,6 +58,19 @@ def test_openai_request_shape():
     assert payload["response_format"] == {"type": "json_object"}
 
 
+@pytest.mark.parametrize("timeout", [0, -1, float("nan"), float("inf"), "20", True, None])
+def test_planner_timeout_must_be_positive_and_finite(timeout):
+    with pytest.raises(ValueError, match="timeout"):
+        OpenAICompatPlanner(timeout=timeout, transport=fake_chat([]))
+    with pytest.raises(ValueError, match="timeout"):
+        LeRobotPolicyPlanner(timeout=timeout, transport=lambda *a: b"{}")
+
+
+def test_planner_timeout_accepts_a_positive_number():
+    assert OpenAICompatPlanner(timeout=5, transport=fake_chat([])).timeout == 5.0
+    assert LeRobotPolicyPlanner(timeout=5, transport=lambda *a: b"{}").timeout == 5.0
+
+
 def test_qwen_vl_attaches_frame():
     cap = []
     QwenVLPlanner(transport=fake_chat(cap), frame_provider=lambda: b"\xff\xd8jpeg").plan("Wave.", SimBody().observe(), [])
