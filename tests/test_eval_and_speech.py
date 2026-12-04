@@ -5,6 +5,7 @@ import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.eval import load_prompts, run_eval
+from bruhos.schemas import Observation
 from bruhos.speech import SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +21,14 @@ def test_rules_baseline_on_sim():
     r = run_eval(RulesPlanner)
     assert len(r.results) == 20
     assert r.completion_rate == 1.0, [x for x in r.results if not x.passed]
+
+
+def test_rules_keeps_pink_in_the_target():
+    # The eliza bridge can report pink_block; dropping the color would
+    # target the nearest block of any color instead.
+    plan = RulesPlanner().plan("Pick up the pink block.", Observation(t=0, frame=0), [])
+    assert [(c.skill, c.args) for c in plan] == [
+        ("walk_toward", {"target": "pink_block"}), ("grab", {})]
 
 
 def test_recovery_reported_separately():
