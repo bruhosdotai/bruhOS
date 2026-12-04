@@ -81,3 +81,18 @@ def test_invalid_timestamp_does_not_break_status_json(tmp_path, timestamp):
     assert data['episodes'] == []
     assert data['skipped'] == 1
     json.dumps(data, allow_nan=False)
+
+
+@pytest.mark.parametrize('field,value', [
+    ('success', 'false'), ('success', 1), ('recoveries', '0'), ('instruction', {'text': 'Wave'}),
+])
+def test_wrong_typed_summary_fields_are_skipped(tmp_path, field, value):
+    ep = Runtime(SimBody(), make_planner('rules')).run('Wave hello.')
+    TraceWriter(tmp_path).write(ep)
+    path = tmp_path/ep.episode_id/'episode.json'
+    header = json.loads(path.read_text())
+    header[field] = value
+    path.write_text(json.dumps(header))
+    data = status_data(tmp_path)
+    assert data['episodes'] == []
+    assert data['skipped'] == 1
