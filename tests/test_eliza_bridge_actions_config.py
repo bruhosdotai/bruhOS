@@ -21,6 +21,13 @@ def test_unknown_action_key_is_rejected_at_load():
         ElizaBridgeBody(cfg)
 
 
+@pytest.mark.parametrize("value", ["", 123])
+def test_unusable_action_value_is_rejected_at_load(value):
+    cfg = {"body": {"url": "ws://127.0.0.1:1"}, "actions": {"stand_up_front": value}}
+    with pytest.raises(ValueError, match="stand_up_front"):
+        ElizaBridgeBody(cfg)
+
+
 def test_shipped_config_only_uses_known_primitives():
     with open(ROOT / "configs" / "eliza_ainex.toml", "rb") as f:
         actions = tomllib.load(f)["actions"]

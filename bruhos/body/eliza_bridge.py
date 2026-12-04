@@ -75,6 +75,10 @@ class ElizaBridgeBody(Body):
         if unknown:
             raise ValueError(f"unknown primitives in [actions]: {sorted(unknown)} "
                              f"(valid: {', '.join(PRIMITIVES)})")
+        invalid = [p for p, v in cfg.get("actions", {}).items()
+                   if not isinstance(v, str) or not v.strip()]
+        if invalid:
+            raise ValueError(f"[actions] values must be non-empty strings: {sorted(invalid)}")
         self._halted = threading.Event()
         self._closed = threading.Event()
         self._lock = threading.Lock()
