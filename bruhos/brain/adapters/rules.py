@@ -36,6 +36,17 @@ class RulesPlanner(Planner):
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
         if has("stop", "halt", "freeze"):
+            # "Stop at the red block." is a destination, not a bare halt: the
+            # stop word leads a locative phrase, so walk to the target first
+            # and halt there. A bare "Stop." (or a stop whose remainder is
+            # not just a target, e.g. a second clause) still halts in place.
+            m = re.search(r"^\s*(?:please\s+)?(?:stop|halt|freeze)\s+"
+                          r"(?:at|by|near|beside|next to|in front of)\s+(.+?)\s*$", s)
+            if m:
+                core = [w for w in re.findall(r"[a-z]+", m.group(1)) if w != "the"]
+                obj = _target(m.group(1))
+                if obj not in (None, "line") and len(core) <= 2:
+                    return [_c("walk_toward", target=obj), _c("stop")]
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
