@@ -32,13 +32,13 @@ def _cfg(**walk):
             "actions": {"stand": "stand"}}
 
 
-@pytest.mark.parametrize("heartbeat_s", [1.0, 1.5, 30.0, 0.0, -0.5])
+@pytest.mark.parametrize("heartbeat_s", [0.99, 1.0, 1.5, 30.0, 0.0, -0.5])
 def test_heartbeat_outside_deadman_range_is_rejected(monkeypatch, heartbeat_s):
     with pytest.raises(ValueError, match="heartbeat_s"):
         _construct(monkeypatch, _cfg(heartbeat_s=heartbeat_s))
 
 
-@pytest.mark.parametrize("heartbeat_s", [0.05, 0.25, 0.99])
+@pytest.mark.parametrize("heartbeat_s", [0.05, 0.25, 0.5])
 def test_heartbeat_inside_deadman_range_is_accepted(monkeypatch, heartbeat_s):
     body = _construct(monkeypatch, _cfg(heartbeat_s=heartbeat_s))
     assert body.walk["heartbeat_s"] == heartbeat_s

@@ -71,10 +71,11 @@ class ElizaBridgeBody(Body):
             "heartbeat_s": float(walk.get("heartbeat_s", 0.25)),
         }
         hb = self.walk["heartbeat_s"]
-        if not 0.0 < hb < 1.0:
-            raise ValueError(f"[walk] heartbeat_s must be in (0, 1) seconds, got {hb}; "
+        if not 0.0 < hb <= 0.5:
+            raise ValueError(f"[walk] heartbeat_s must be in (0, 0.5] seconds, got {hb}; "
                              "the bridge deadman stops motion after 1 s without a motion "
-                             "command, so a heartbeat at or above 1 s cannot keep a walk alive")
+                             "command, and the re-send gap also includes the send round-trip, "
+                             "so the heartbeat needs real margin under the deadman")
         self.actions: dict[str, str | None] = {p: None for p in PRIMITIVES} | cfg.get("actions", {})
         self._halted = threading.Event()
         self._closed = threading.Event()
