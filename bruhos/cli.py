@@ -49,6 +49,11 @@ def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
 
 
 def _trace_root(cfg: dict[str, Any], traces: str | None) -> str:
+    if traces:
+        # An explicit --traces root wins over a malformed [trace] section:
+        # the section is never read, so a config typo cannot block an
+        # explicit CLI override (same short-circuit as before this guard).
+        return traces
     section = cfg.get("trace", {})
     if not isinstance(section, dict):
         # A scalar [trace] value (trace = "traces" / trace = 123) is a config
@@ -59,7 +64,7 @@ def _trace_root(cfg: dict[str, Any], traces: str | None) -> str:
             file=sys.stderr,
         )
         raise SystemExit(2)
-    root = traces or section.get("root", "traces")
+    root = section.get("root", "traces")
     if not isinstance(root, str):
         # e.g. [trace] root = 123 reached pathlib and raised a TypeError
         # traceback out of TraceWriter. A bad root is a config mistake.
