@@ -39,23 +39,23 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
 
 
 @skill(SkillSpec("detect", "Report visible objects; with `target`, scan until it is in view.",
-        {"target": Arg(str, doc="e.g. red_block, box, ball")}, positional="target"))
+            {"target": Arg(str, doc="e.g. red_block, box, ball")}, positional="target"))
 def detect(ctx: SkillContext, args: dict) -> Outcome:
     target = args.get("target")
     if not target:
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.OK, f"{len(obs.objects)} objects",
-                {"objects": [o.name for o in obs.objects]})
+                                   {"objects": [o.name for o in obs.objects]})
     err, obs = _scan(ctx, target)
     if err:
         return err
     d = obs.find(target)
     return Outcome(Status.OK, f"found {d.name}",
-            {"found": d.name, "bearing_deg": d.bearing_deg, "distance_m": d.distance_m})
+              {"found": d.name, "bearing_deg": d.bearing_deg, "distance_m": d.distance_m})
 
 
 @skill(SkillSpec("look_at", "Turn to face a target.",
-        {"target": Arg(str, required=True)}, positional="target"))
+            {"target": Arg(str, required=True)}, positional="target"))
 def look_at(ctx: SkillContext, args: dict) -> Outcome:
     target = args["target"]
     err, obs = _scan(ctx, target)
@@ -79,8 +79,8 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
 
 
 @skill(SkillSpec("walk_toward", "Walk until the target is within reach.",
-        {"target": Arg(str, required=True),
-        "stop_distance_m": Arg(float, default=0.1)}, positional="target"))
+            {"target": Arg(str, required=True),
+             "stop_distance_m": Arg(float, default=0.1)}, positional="target"))
 def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
     target, stop_at = args["target"], args["stop_distance_m"]
     err, obs = _scan(ctx, target)
@@ -110,7 +110,7 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
 
 
 @skill(SkillSpec("follow_line", "Follow a floor line for up to `steps` gait cycles.",
-        {"steps": Arg(int, default=20)}, positional="steps"))
+            {"steps": Arg(int, default=20)}, positional="steps"))
 def follow_line(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
@@ -162,7 +162,7 @@ def release(ctx: SkillContext, args: dict) -> Outcome:
 
 
 @skill(SkillSpec("kick", "Kick with the given foot.",
-        {"foot": Arg(str, default="right", choices=("left", "right"))}, positional="foot"))
+            {"foot": Arg(str, default="right", choices=("left", "right"))}, positional="foot"))
 def kick(ctx: SkillContext, args: dict) -> Outcome:
     ctx.body.act(f"kick_{args['foot']}")
     obs = ctx.body.observe()
