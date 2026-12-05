@@ -26,12 +26,25 @@ def _load_config(path: str | None) -> dict[str, Any]:
         return tomllib.load(f)
 
 
+_KNOWN_BRAINS = ("rules", "openai", "qwen_vl", "lfm3_omni", "groot_s2", "lerobot_policy")
+
+
 def _brain(name: str | None, cfg: dict[str, Any]):
     from bruhos.brain import make_planner
 
     bcfg = dict(cfg.get("brain", {}))
     name = name or bcfg.pop("name", "rules")
     bcfg.pop("name", None)
+    if name not in _KNOWN_BRAINS:
+        # --brain is guarded by argparse choices, but a config file
+        # ([brain] name = ...) reaches make_planner unchecked and raised a
+        # ValueError traceback. The repo's own configs set [brain] name, so
+        # a typo there deserves the same clean usage error as a CLI typo.
+        print(
+            f"bruhos: error: unknown brain {name!r} (rules | openai | qwen_vl | lfm3_omni | groot_s2 | lerobot_policy)",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
     return make_planner(name, **bcfg)
 
 
