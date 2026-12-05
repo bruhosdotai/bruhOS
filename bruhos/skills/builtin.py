@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bruhos.schemas import Observation, Outcome, Status
+
 from .registry import Arg, SkillContext, SkillSpec, skill
 
 AIM_DEG = 8.0
@@ -37,17 +38,29 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
     return Outcome(Status.FAILED, f"{target} not found after full scan"), obs
 
 
-@skill(SkillSpec("look_at", "Turn in place until the target is in view.", [Arg("target", "object to look at")], "look"))
+@skill(SkillSpec("detect", "Report visible objects; with `target`, scan until it is in view.",
+        {"target": Arg(str, doc="e.g. red_block, box, ball")}, positional="target"))
+def detect(ctx: SkillContext, args: dict) -> Outcome:
+    target = args.get("target")
+    if not target:
+        obs = ctx.body.observe()
+        return _fallen(obs) or Outcome(Status.OK, f"{len(obs.objects)} objects",
+                {"objects": [o.name for o in obs.objects]})
+    err, obs = _scan(ctx, target)
+    if err:
+        return err
+    d = obs.find(target)
+    return Outcome(Status.OK, f"found {d.name}",
+            {"found": d.name, "bearing_deg": d.bearing_deg, "distance_m": d.distance_m})
+
+
+@skill(SkillSpec("look_at", "Turn to face a target.",
+        {"target": Arg(str, required=True)}, positional="target"))
 def look_at(ctx: SkillContext, args: dict) -> Outcome:
     target = args["target"]
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    if obs.find(target):
-        return Outcome(Status.OK, f"already looking at {target}")
-    f, obs = _scan(ctx, target)
-    if f:
-        return f
+    err, obs = _scan(ctx, target)
+    if err:
+        return err
     for _ in range(ctx.max_steps):
         if (f := _fallen(obs)):
             return f
@@ -57,7 +70,7 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
         if d is None:
             return Outcome(Status.FAILED, f"lost {target}")
         if abs(d.bearing_deg) <= AIM_DEG:
-            return Outcome(Status.OK, f"looking at {target}")
+            return Outcome(Status.OK, f"facing {d.name}", {"bearing_deg": d.bearing_deg})
         prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
         if not ctx.body.act(prim):
             return Outcome(Status.FAILED, f"body could not run {prim}")
@@ -65,44 +78,27 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
     return Outcome(Status.FAILED, "aim timeout")
 
 
-@skill(SkillSpec("detect", "Scan for an object and report whether it is present.", [Arg("target", "object to look for")], "look"))
-def detect(ctx: SkillContext, args: dict) -> Outcome:
-    target = args["target"]
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    if obs.find(target):
-        return Outcome(Status.OK, f"{target} in view")
-    f, obs = _scan(ctx, target)
-    if f:
-        return f
-    return Outcome(Status.OK, f"{target} in view")
-
-
-@skill(SkillSpec("walk_toward", "Walk toward a visible target until close.", [Arg("target", "object to walk toward")], "walk"))
+@skill(SkillSpec("walk_toward", "Walk until the target is within reach.",
+        {"target": Arg(str, required=True),
+        "stop_distance_m": Arg(float, default=0.1)}, positional="target"))
 def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
-    target = args["target"]
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    if not obs.find(target):
-        f, obs = _scan(ctx, target)
-        if f:
-            return f
-    if ctx.should_stop():
-        return Outcome(Status.STOPPED, "stop requested")
-    if (f := _fallen(obs)):
-        return f
-    d = obs.find(target)
-    if d is None:
-        return Outcome(Status.FAILED, f"lost {target}")
+    target, stop_at = args["target"], args["stop_distance_m"]
+    err, obs = _scan(ctx, target)
+    if err:
+        return err
     for _ in range(ctx.max_steps):
-        if ctx.should_stop():
-            return Outcome(Status.STOPPED, "stop requested")
         if (f := _fallen(obs)):
             return f
-        if d.distance_m is not None and d.distance_m < ctx.stop_distance_m:
-            return Outcome(Status.OK, f"reached {target}")
+        if ctx.should_stop():
+            return Outcome(Status.STOPPED, "stop requested")
+        d = obs.find(target)
+        if d is None:
+            err, obs = _scan(ctx, target)
+            if err:
+                return err
+            continue
+        if d.distance_m is not None and d.distance_m <= stop_at:
+            return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
             prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
         else:
@@ -110,36 +106,23 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
         if not ctx.body.act(prim):
             return Outcome(Status.FAILED, f"body could not run {prim}")
         obs = ctx.body.observe()
-        if ctx.should_stop():
-            return Outcome(Status.STOPPED, "stop requested")
-        if (f := _fallen(obs)):
-            return f
-        d = obs.find(target)
-        if d is None:
-            return Outcome(Status.FAILED, f"lost {target}")
-        if d.distance_m is not None and d.distance_m < ctx.stop_distance_m:
-            return Outcome(Status.OK, f"reached {target}")
     return Outcome(Status.FAILED, "walk timeout")
 
 
-@skill(SkillSpec("follow_line", "Follow a visible line for the requested number of steps.", [Arg("steps", "number of forward steps to take")], "walk"))
+@skill(SkillSpec("follow_line", "Follow a floor line for up to `steps` gait cycles.",
+        {"steps": Arg(int, default=20)}, positional="steps"))
 def follow_line(ctx: SkillContext, args: dict) -> Outcome:
-    steps = args.get("steps", 20)
-    if steps <= 0:
-        return Outcome(Status.FAILED, "steps must be positive")
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
     if not obs.line.visible:
         return Outcome(Status.FAILED, "no line in view")
     done = 0
-    while done < steps:
+    for _ in range(ctx.max_steps):
+        if done >= args["steps"]:
+            break
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested")
-        if (f := _fallen(obs)):
-            return f
-        if not obs.line.visible:
-            return Outcome(Status.FAILED, "lost the line")
         if obs.line.offset > LINE_DEADBAND:
             prim = "turn_right"
         elif obs.line.offset < -LINE_DEADBAND:
@@ -151,85 +134,64 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
         if prim == "forward":
             done += 1
         obs = ctx.body.observe()
-        if ctx.should_stop():
-            return Outcome(Status.STOPPED, "stop requested")
         if (f := _fallen(obs)):
             return f
         if not obs.line.visible:
-            return Outcome(Status.FAILED, "lost the line")
-    return Outcome(Status.OK, f"followed {steps} steps")
+            return Outcome(Status.OK, "end of line", {"steps": done})
+    if done < args["steps"]:
+        return Outcome(Status.FAILED, f"step budget used after {done} steps", {"steps": done})
+    return Outcome(Status.OK, f"followed {done} steps", {"steps": done})
 
 
-@skill(SkillSpec("grab", "Grab the object in reach.", [], "manipulate"))
+@skill(SkillSpec("grab", "Close the hand on the object in reach."))
 def grab(ctx: SkillContext, args: dict) -> Outcome:
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
     if not ctx.body.act("grab"):
-        return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full", {"holding": obs.holding})
+        obs = ctx.body.observe()
+        return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")
     obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    return Outcome(Status.OK, "grabbed")
+    return _fallen(obs) or Outcome(Status.OK, f"holding {obs.holding}", {"holding": obs.holding})
 
 
-@skill(SkillSpec("release", "Release whatever is held.", [], "manipulate"))
+@skill(SkillSpec("release", "Open the hand."))
 def release(ctx: SkillContext, args: dict) -> Outcome:
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
+    before = ctx.body.observe().holding
     if not ctx.body.act("release"):
-        return Outcome(Status.FAILED, "nothing held")
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    return Outcome(Status.OK, "released")
+        obs = ctx.body.observe()
+        return _fallen(obs) or Outcome(Status.FAILED, "hand empty")
+    return Outcome(Status.OK, f"released {before}", {"released": before})
 
 
-@skill(SkillSpec("kick", "Kick forward.", [], "manipulate"))
+@skill(SkillSpec("kick", "Kick with the given foot.",
+        {"foot": Arg(str, default="right", choices=("left", "right"))}, positional="foot"))
 def kick(ctx: SkillContext, args: dict) -> Outcome:
+    ctx.body.act(f"kick_{args['foot']}")
     obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    if not ctx.body.act("kick"):
-        return Outcome(Status.FAILED, "body could not run kick")
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    return Outcome(Status.OK, "kicked")
+    return _fallen(obs) or Outcome(Status.OK, f"kicked {args['foot']}")
 
 
-@skill(SkillSpec("wave", "Wave.", [], "manipulate"))
+@skill(SkillSpec("wave", "Wave hello."))
 def wave(ctx: SkillContext, args: dict) -> Outcome:
+    ctx.body.act("wave")
     obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    if not ctx.body.act("wave"):
-        return Outcome(Status.FAILED, "body could not run wave")
-    obs = ctx.body.observe()
-    if (f := _fallen(obs)):
-        return f
-    return Outcome(Status.OK, "waved")
+    return _fallen(obs) or Outcome(Status.OK, "waved")
 
 
-@skill(SkillSpec("stand_up", "Stand up after a fall.", [], "recover"))
+@skill(SkillSpec("stand_up", "Recover from a fall (front or back is read from the IMU)."))
 def stand_up(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if not obs.imu.fallen:
         return Outcome(Status.OK, "already standing")
-    if ctx.should_stop():
-        return Outcome(Status.STOPPED, "stop requested")
-    for _ in range(3):
-        ctx.body.act("stand")
+    front = obs.imu.fell_forward
+    order = ["stand_up_front", "stand_up_back"] if front is not False else ["stand_up_back", "stand_up_front"]
+    for prim in order:
+        ctx.body.act(prim)
         obs = ctx.body.observe()
         if not obs.imu.fallen:
-            return Outcome(Status.OK, "stood up")
-        if ctx.should_stop():
-            return Outcome(Status.STOPPED, "stop requested")
-    return Outcome(Status.FAILED, "could not stand")
+            return Outcome(Status.OK, f"recovered via {prim}", {"via": prim})
+    return Outcome(Status.FAILED, "could not stand up")
 
 
-@skill(SkillSpec("stop", "Stop the current skill.", [], "control"))
+@skill(SkillSpec("stop", "Halt all motion now."))
 def stop(ctx: SkillContext, args: dict) -> Outcome:
-    ctx.request_stop()
-    return Outcome(Status.OK, "stop requested")
+    ctx.body.halt()
+    return Outcome(Status.STOPPED, "halted")
