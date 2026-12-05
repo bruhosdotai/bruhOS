@@ -30,7 +30,10 @@ def _load_config(path: str | None) -> dict[str, Any]:
         # the user mistyped the path, so say so and exit 2 like argparse.
         print(f"bruhos: error: cannot read config {path!r}: {e.strerror or e}", file=sys.stderr)
         raise SystemExit(2)
-    except tomllib.TOMLDecodeError as e:
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        # UnicodeDecodeError: tomllib decodes the file as UTF-8 before
+        # parsing, so invalid UTF-8 bytes escape as a decoding error
+        # rather than a TOML error — same usage-error treatment.
         print(f"bruhos: error: invalid config {path!r}: {e}", file=sys.stderr)
         raise SystemExit(2)
 
