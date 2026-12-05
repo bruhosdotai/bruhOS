@@ -48,6 +48,29 @@ def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
     raise SystemExit(f"unknown body {name!r} (sim | tonypi | eliza)")
 
 
+def _trace_root(cfg: dict[str, Any], traces: str | None) -> str:
+    section = cfg.get("trace", {})
+    if not isinstance(section, dict):
+        # A scalar [trace] value (trace = "traces" / trace = 123) is a config
+        # typo, not a table: .get("root", ...) on it raised an AttributeError
+        # traceback. Same clean usage error as any other config mistake.
+        print(
+            f"bruhos: error: [trace] section must be a table, got {section!r}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    root = traces or section.get("root", "traces")
+    if not isinstance(root, str):
+        # e.g. [trace] root = 123 reached pathlib and raised a TypeError
+        # traceback out of TraceWriter. A bad root is a config mistake.
+        print(
+            f"bruhos: error: [trace] root must be a string, got {root!r}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    return root
+
+
 def cmd_run(a: argparse.Namespace) -> int:
     from bruhos.runtime import Runtime
     from bruhos.speech import SpeechConfig
@@ -56,7 +79,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     cfg = _load_config(a.config)
     SpeechConfig(**cfg.get("speech", {}))
     body = _body(a.body, cfg, a.fall_prob, a.seed)
-    sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
+    sinks = SinkDispatcher([LocalSink(_trace_root(cfg, a.traces))])
     rt = Runtime(body, _brain(a.brain, cfg), sinks)
     try:
         ep = rt.run(a.instruction)
