@@ -116,3 +116,13 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+@pytest.mark.parametrize("bad", [2.9, 0.5, -1.5])
+def test_fractional_float_for_int_arg_is_rejected(bad):
+    with pytest.raises(SkillError):
+        validate(SkillCall("follow_line", {"steps": bad}))
+
+
+def test_whole_float_for_int_arg_still_coerces():
+    assert validate(SkillCall("follow_line", {"steps": 3.0})).args == {"steps": 3}
