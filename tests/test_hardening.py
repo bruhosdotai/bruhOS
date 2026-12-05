@@ -49,6 +49,25 @@ def test_non_finite_numbers_are_rejected(bad):
         validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": bad}))
 
 
+def test_sim_act_returns_false_for_unknown_primitive():
+    # Body.act's contract (body/base.py) is "Returns False if the body could
+    # not run it" -- and both other bodies honour it (TonyPi/ElizaBridge look
+    # the primitive up and return False when there is none). SimBody used to
+    # crash instead: act() dispatched through a bare getattr, so any unknown
+    # primitive name raised AttributeError instead of returning False.
+    from bruhos.sim.kinematic import SimBody, World
+
+    body = SimBody(World.tabletop())
+    assert body.act("teleport") is False
+    assert (body.world.x, body.world.y) == (0.0, 0.0)
+    assert body.world.events == []
+    assert body.world.holding is None
+    # Known primitives still dispatch.
+    assert body.act("stand") is True
+    assert body.act("wave") is True
+    assert body.world.events == ["wave"]
+
+
 def test_huge_int_from_float_is_rejected():
     with pytest.raises(SkillError):
         validate(SkillCall("follow_line", {"steps": float("inf")}))

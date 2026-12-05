@@ -116,7 +116,8 @@ class SimBody(Body):
                     w.holding.x, w.holding.y = w.x, w.y
                     w.holding = None
                 return True
-        return getattr(self, f"_p_{primitive}")()
+        handler = getattr(self, f"_p_{primitive}", None)
+        return handler() if handler is not None else False
 
     def halt(self) -> None:
         self._halted.set()
