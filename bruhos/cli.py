@@ -35,7 +35,25 @@ def _brain(name: str | None, cfg: dict[str, Any]):
     return make_planner(name, **bcfg)
 
 
+# Sections each hardware body reads from the operator config: TonyPiBody
+# reads body/actions/camera/perception/imu, ElizaBridgeBody reads
+# body/walk/actions. A scalar value in any of them used to raise an
+# AttributeError/TypeError traceback from inside the constructor.
+_BODY_SECTIONS = {
+    "tonypi": ("body", "actions", "camera", "perception", "imu"),
+    "eliza": ("body", "walk", "actions"),
+}
+
+
 def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
+    for section in _BODY_SECTIONS.get(name, ()):
+        value = cfg.get(section, {})
+        if not isinstance(value, dict):
+            print(
+                f"bruhos: error: [{section}] section must be a table, got {value!r}",
+                file=sys.stderr,
+            )
+            raise SystemExit(2)
     if name == "sim":
         from bruhos.sim.kinematic import SimBody
         return SimBody(fall_prob=fall_prob, seed=seed)
