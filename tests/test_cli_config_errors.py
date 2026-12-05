@@ -34,6 +34,19 @@ def test_malformed_config_run_is_usage_error(tmp_path, monkeypatch, capsys):
     assert "Traceback" not in err
 
 
+def test_invalid_utf8_config_run_is_usage_error(tmp_path, monkeypatch, capsys):
+    bad = tmp_path / "badutf8.toml"
+    bad.write_bytes(b"\xff\xfe not utf-8\n")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        main(["run", "Wave hello.", "--config", str(bad)])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "bruhos: error: invalid config" in err
+    assert "badutf8.toml" in err
+    assert "Traceback" not in err
+
+
 def test_missing_config_eval_is_usage_error(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(SystemExit) as exc:
