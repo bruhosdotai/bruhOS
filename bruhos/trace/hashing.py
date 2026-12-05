@@ -10,7 +10,10 @@ from bruhos.schemas import Episode, Step
 
 
 def canonical(obj: Any) -> bytes:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    # allow_nan=False: NaN/Infinity are not JSON. Sealing them would certify
+    # a trace no strict JSON parser can read back.
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False).encode()
 
 
 def sha256_hex(b: bytes) -> str:
@@ -49,6 +52,10 @@ def verify_episode(ep: Episode) -> bool:
     root = ep.trace_root
     try:
         return seal(ep) == root and [s.hash for s in ep.steps] == claimed
+    except ValueError:
+        # e.g. a non-finite number in a step: not a trace canonical JSON can
+        # hold, so it does not verify (rather than crashing the caller).
+        return False
     finally:
         for s, h in zip(ep.steps, claimed):
             s.hash = h
