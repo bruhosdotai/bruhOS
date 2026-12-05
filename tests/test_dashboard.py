@@ -81,3 +81,11 @@ def test_invalid_timestamp_does_not_break_status_json(tmp_path, timestamp):
     assert data['episodes'] == []
     assert data['skipped'] == 1
     json.dumps(data, allow_nan=False)
+
+
+@pytest.mark.parametrize('port', ['0', '-1', '65536', '70000'])
+def test_dashboard_cli_rejects_a_port_it_cannot_bind(port):
+    from bruhos.cli import main
+    with pytest.raises(SystemExit) as err:
+        main(['dashboard', '--port', port])
+    assert err.value.code == 2
