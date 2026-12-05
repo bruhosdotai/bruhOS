@@ -91,8 +91,16 @@ class OpenAICompatPlanner(Planner):
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         raw = self.transport(f"{self.base_url}/chat/completions", headers, json.dumps(payload).encode(), self.timeout)
-        content = json.loads(raw)["choices"][0]["message"]["content"]
-        return parse_plan(content)
+        data = json.loads(raw)
+        if not isinstance(data, dict):
+            raise ValueError(f"malformed completion response: expected object, got {type(data).__name__}")
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+            raise ValueError("malformed completion response: missing non-empty 'choices'")
+        message = choices[0].get("message")
+        if not isinstance(message, dict) or "content" not in message:
+            raise ValueError("malformed completion response: missing 'choices[0].message.content'")
+        return parse_plan(message["content"])
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
         return self._complete(self.messages(instruction, obs, catalog), catalog)
