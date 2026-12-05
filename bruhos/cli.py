@@ -32,7 +32,18 @@ _KNOWN_BRAINS = ("rules", "openai", "qwen_vl", "lfm3_omni", "groot_s2", "lerobot
 def _brain(name: str | None, cfg: dict[str, Any]):
     from bruhos.brain import make_planner
 
-    bcfg = dict(cfg.get("brain", {}))
+    brain_section = cfg.get("brain", {})
+    if not isinstance(brain_section, dict):
+        # A scalar [brain] value (brain = "nope" / brain = 123) is a config
+        # typo, not a table: dict(...) on it raised a ValueError / TypeError
+        # traceback before the unknown-brain guard below could run. Same
+        # clean usage error as any other config brain mistake.
+        print(
+            f"bruhos: error: [brain] section must be a table, got {brain_section!r}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    bcfg = dict(brain_section)
     name = name or bcfg.pop("name", "rules")
     bcfg.pop("name", None)
     if name not in _KNOWN_BRAINS:
