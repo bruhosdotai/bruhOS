@@ -32,7 +32,15 @@ def _brain(name: str | None, cfg: dict[str, Any]):
     bcfg = dict(cfg.get("brain", {}))
     name = name or bcfg.pop("name", "rules")
     bcfg.pop("name", None)
-    return make_planner(name, **bcfg)
+    try:
+        return make_planner(name, **bcfg)
+    except TypeError as e:
+        # Every non-rules planner takes explicit __init__ params, so a
+        # typo'd [brain] key (modle, baseurl, ...) raises TypeError from
+        # the adapter constructor. Report it as a usage error, like the
+        # other config-section guards, instead of a traceback.
+        print(f"bruhos: error: invalid [brain] setting: {e}", file=sys.stderr)
+        raise SystemExit(2)
 
 
 def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
