@@ -9,6 +9,7 @@ from bruhos.schemas import Imu
 PWR_MGMT_1 = 0x6B
 ACCEL_XOUT_H = 0x3B
 ACCEL_SCALE = 16384.0          # LSB/g at the default +-2g range
+MIN_GRAVITY_G = 0.25           # below this there is no usable gravity vector to take tilt from
 
 
 class MPU6050:
@@ -30,7 +31,10 @@ class MPU6050:
         ax, ay, az = (self._word(ACCEL_XOUT_H + 2 * i) / ACCEL_SCALE for i in range(3))
         roll = math.degrees(math.atan2(ay, az))
         pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az))) * self.forward_sign
-        fallen = abs(pitch) > self.fall_deg or abs(roll) > self.fall_deg
+        # A near-zero vector (dead/sleeping sensor, free fall) has no tilt:
+        # atan2(0, 0) is 0, so it would read as perfectly upright.
+        fallen = (math.hypot(ax, ay, az) < MIN_GRAVITY_G
+                  or abs(pitch) > self.fall_deg or abs(roll) > self.fall_deg)
         return Imu(round(roll, 2), round(pitch, 2), fallen, (pitch > 0) if fallen else None)
 
     def close(self) -> None:
