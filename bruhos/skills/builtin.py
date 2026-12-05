@@ -28,7 +28,8 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
             return None, obs
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested"), obs
-        ctx.body.act("turn_left")
+        if not ctx.body.act("turn_left"):
+            return Outcome(Status.FAILED, "body could not run turn_left"), obs
         obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f, obs
@@ -70,7 +71,9 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
             return Outcome(Status.FAILED, f"lost {target}")
         if abs(d.bearing_deg) <= AIM_DEG:
             return Outcome(Status.OK, f"facing {d.name}", {"bearing_deg": d.bearing_deg})
-        ctx.body.act("turn_left" if d.bearing_deg > 0 else "turn_right")
+        prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
+        if not ctx.body.act(prim):
+            return Outcome(Status.FAILED, f"body could not run {prim}")
         obs = ctx.body.observe()
     return Outcome(Status.FAILED, "aim timeout")
 
@@ -97,9 +100,11 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
         if d.distance_m is not None and d.distance_m <= stop_at:
             return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
-            ctx.body.act("turn_left" if d.bearing_deg > 0 else "turn_right")
+            prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
         else:
-            ctx.body.act("forward")
+            prim = "forward"
+        if not ctx.body.act(prim):
+            return Outcome(Status.FAILED, f"body could not run {prim}")
         obs = ctx.body.observe()
     return Outcome(Status.FAILED, "walk timeout")
 
@@ -119,11 +124,14 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested")
         if obs.line.offset > LINE_DEADBAND:
-            ctx.body.act("turn_right")
+            prim = "turn_right"
         elif obs.line.offset < -LINE_DEADBAND:
-            ctx.body.act("turn_left")
+            prim = "turn_left"
         else:
-            ctx.body.act("forward")
+            prim = "forward"
+        if not ctx.body.act(prim):
+            return Outcome(Status.FAILED, f"body could not run {prim}")
+        if prim == "forward":
             done += 1
         obs = ctx.body.observe()
         if (f := _fallen(obs)):
