@@ -19,6 +19,18 @@ from typing import Any
 from bruhos import __version__
 
 
+def _fall_prob(value: str) -> float:
+    try:
+        prob = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid float value: {value!r}")
+    if not 0.0 <= prob <= 1.0:
+        raise argparse.ArgumentTypeError(
+            f"fall_prob must be between 0 and 1, got {value!r}"
+        )
+    return prob
+
+
 def _load_config(path: str | None) -> dict[str, Any]:
     if not path:
         return {}
@@ -133,14 +145,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--brain", default=None, help="rules | openai | qwen_vl | lfm3_omni | groot_s2 | lerobot_policy")
     r.add_argument("--config")
     r.add_argument("--traces")
-    r.add_argument("--fall-prob", type=float, default=0.0)
+    r.add_argument("--fall-prob", type=_fall_prob, default=0.0)
     r.add_argument("--seed", type=int, default=0)
     r.set_defaults(fn=cmd_run)
 
     e = sub.add_parser("eval", help="run the 20-prompt English eval in the kinematic sim")
     e.add_argument("--brain", default=None)
     e.add_argument("--config")
-    e.add_argument("--fall-prob", type=float, default=0.0)
+    e.add_argument("--fall-prob", type=_fall_prob, default=0.0)
     e.add_argument("--seed", type=int, default=0)
     e.set_defaults(fn=cmd_eval)
 

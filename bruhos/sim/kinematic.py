@@ -75,6 +75,11 @@ class SimBody(Body):
 
     def __init__(self, world: World | None = None, fall_prob: float = 0.0,
                  falls_at: set[int] | None = None, seed: int = 0):
+        if not 0.0 <= fall_prob <= 1.0:
+            # NaN fails the chained comparison too, so it is rejected here
+            # instead of silently never falling (`rng.random() < nan` is
+            # always False) and a value above 1 would fall on every step.
+            raise ValueError(f"fall_prob must be between 0 and 1, got {fall_prob!r}")
         self.world = world or World.tabletop()
         self.fall_prob = fall_prob
         self.falls_at = set(falls_at or ())
