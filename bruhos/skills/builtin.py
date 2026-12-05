@@ -1,6 +1,5 @@
 """v0.1 whitelist: look_at detect walk_toward follow_line grab release kick wave stand_up stop."""
 
-
 from __future__ import annotations
 
 from bruhos.schemas import Observation, Outcome, Status
@@ -39,7 +38,8 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
 
 
 @skill(SkillSpec("look_at", "Turn in place until the target is in view.", [Arg("target", "object to look at")], "look"))
-def look_at(ctx: SkillContext, target: str) -> Outcome:
+def look_at(ctx: SkillContext, args: dict) -> Outcome:
+    target = args["target"]
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -48,7 +48,7 @@ def look_at(ctx: SkillContext, target: str) -> Outcome:
     f, obs = _scan(ctx, target)
     if f:
         return f
-    while True:
+    for _ in range(ctx.max_steps):
         if (f := _fallen(obs)):
             return f
         if ctx.should_stop():
@@ -62,20 +62,12 @@ def look_at(ctx: SkillContext, target: str) -> Outcome:
         if not ctx.body.act(prim):
             return Outcome(Status.FAILED, f"body could not run {prim}")
         obs = ctx.body.observe()
-        if ctx.should_stop():
-            return Outcome(Status.STOPPED, "stop requested")
-        if (f := _fallen(obs)):
-            return f
-        d = obs.find(target)
-        if d is None:
-            return Outcome(Status.FAILED, f"lost {target}")
-        if abs(d.bearing_deg) <= AIM_DEG:
-            return Outcome(Status.OK, f"looking at {target}")
-    # unreachable
+    return Outcome(Status.FAILED, "aim timeout")
 
 
 @skill(SkillSpec("detect", "Scan for an object and report whether it is present.", [Arg("target", "object to look for")], "look"))
-def detect(ctx: SkillContext, target: str) -> Outcome:
+def detect(ctx: SkillContext, args: dict) -> Outcome:
+    target = args["target"]
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -88,7 +80,8 @@ def detect(ctx: SkillContext, target: str) -> Outcome:
 
 
 @skill(SkillSpec("walk_toward", "Walk toward a visible target until close.", [Arg("target", "object to walk toward")], "walk"))
-def walk_toward(ctx: SkillContext, target: str) -> Outcome:
+def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
+    target = args["target"]
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -103,12 +96,12 @@ def walk_toward(ctx: SkillContext, target: str) -> Outcome:
     d = obs.find(target)
     if d is None:
         return Outcome(Status.FAILED, f"lost {target}")
-    for _ in range(120):
+    for _ in range(ctx.max_steps):
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested")
         if (f := _fallen(obs)):
             return f
-        if d.distance_m is not None and d.distance_m < 0.5:
+        if d.distance_m is not None and d.distance_m < ctx.stop_distance_m:
             return Outcome(Status.OK, f"reached {target}")
         if abs(d.bearing_deg) > WALK_AIM_DEG:
             prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
@@ -124,13 +117,14 @@ def walk_toward(ctx: SkillContext, target: str) -> Outcome:
         d = obs.find(target)
         if d is None:
             return Outcome(Status.FAILED, f"lost {target}")
-        if d.distance_m is not None and d.distance_m < 0.5:
+        if d.distance_m is not None and d.distance_m < ctx.stop_distance_m:
             return Outcome(Status.OK, f"reached {target}")
     return Outcome(Status.FAILED, "walk timeout")
 
 
 @skill(SkillSpec("follow_line", "Follow a visible line for the requested number of steps.", [Arg("steps", "number of forward steps to take")], "walk"))
-def follow_line(ctx: SkillContext, steps: int = 20) -> Outcome:
+def follow_line(ctx: SkillContext, args: dict) -> Outcome:
+    steps = args.get("steps", 20)
     if steps <= 0:
         return Outcome(Status.FAILED, "steps must be positive")
     obs = ctx.body.observe()
@@ -157,11 +151,17 @@ def follow_line(ctx: SkillContext, steps: int = 20) -> Outcome:
         if prim == "forward":
             done += 1
         obs = ctx.body.observe()
+        if ctx.should_stop():
+            return Outcome(Status.STOPPED, "stop requested")
+        if (f := _fallen(obs)):
+            return f
+        if not obs.line.visible:
+            return Outcome(Status.FAILED, "lost the line")
     return Outcome(Status.OK, f"followed {steps} steps")
 
 
 @skill(SkillSpec("grab", "Grab the object in reach.", [], "manipulate"))
-def grab(ctx: SkillContext) -> Outcome:
+def grab(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -174,7 +174,7 @@ def grab(ctx: SkillContext) -> Outcome:
 
 
 @skill(SkillSpec("release", "Release whatever is held.", [], "manipulate"))
-def release(ctx: SkillContext) -> Outcome:
+def release(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -187,7 +187,7 @@ def release(ctx: SkillContext) -> Outcome:
 
 
 @skill(SkillSpec("kick", "Kick forward.", [], "manipulate"))
-def kick(ctx: SkillContext) -> Outcome:
+def kick(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -200,7 +200,7 @@ def kick(ctx: SkillContext) -> Outcome:
 
 
 @skill(SkillSpec("wave", "Wave.", [], "manipulate"))
-def wave(ctx: SkillContext) -> Outcome:
+def wave(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -213,7 +213,7 @@ def wave(ctx: SkillContext) -> Outcome:
 
 
 @skill(SkillSpec("stand_up", "Stand up after a fall.", [], "recover"))
-def stand_up(ctx: SkillContext) -> Outcome:
+def stand_up(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if not obs.imu.fallen:
         return Outcome(Status.OK, "already standing")
@@ -230,6 +230,6 @@ def stand_up(ctx: SkillContext) -> Outcome:
 
 
 @skill(SkillSpec("stop", "Stop the current skill.", [], "control"))
-def stop(ctx: SkillContext) -> Outcome:
+def stop(ctx: SkillContext, args: dict) -> Outcome:
     ctx.request_stop()
     return Outcome(Status.OK, "stop requested")
