@@ -22,6 +22,12 @@ def test_rules_baseline_on_sim():
     assert r.completion_rate == 1.0, [x for x in r.results if not x.passed]
 
 
+def test_empty_prompt_list_runs_no_prompts():
+    r = run_eval(RulesPlanner, prompts=[])
+    assert r.results == []
+    assert r.completion_rate == 0.0
+
+
 def test_recovery_reported_separately():
     r = run_eval(RulesPlanner, fall_prob=0.05, seed=1)
     s = r.summary()
