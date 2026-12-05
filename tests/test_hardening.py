@@ -65,6 +65,19 @@ def test_espeak_text_never_becomes_an_option(monkeypatch):
     assert kw["input"] == b"-w/home/pi/.bashrc hello"
 
 
+def test_espeak_failure_is_not_reported_as_spoken(monkeypatch):
+    def run(argv, **kw):
+        if kw.get("check"):
+            raise speech.subprocess.CalledProcessError(3, argv)
+        return speech.subprocess.CompletedProcess(argv, 3)
+
+    monkeypatch.setattr(speech.subprocess, "run", run)
+    tts = speech.EspeakTTS.__new__(speech.EspeakTTS)
+    tts.cfg, tts.bin = speech.SpeechConfig(), "espeak-ng"
+    with pytest.raises(speech.subprocess.CalledProcessError):
+        tts.say("hello")
+
+
 @pytest.mark.parametrize("url", ["http://203.0.113.9/v1", "http://example.com/v1", "http://192.168.1.50:8000/v1"])
 def test_real_api_key_is_never_sent_over_plain_http(url):
     with pytest.raises(ValueError, match="cleartext"):
