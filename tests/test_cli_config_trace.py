@@ -51,3 +51,20 @@ def test_valid_trace_root_still_runs(tmp_path, capsys):
     assert '"success": true' in out
     assert (root).exists()
     assert list(root.iterdir()), "expected a trace episode under the custom root"
+
+
+@pytest.mark.parametrize("bad_value", ['"traces"', "123", '["traces"]'])
+def test_cli_traces_override_wins_over_bad_trace_section(tmp_path, capsys, bad_value):
+    """An explicit --traces root wins over a malformed [trace] section.
+
+    Before this fix, the section guard ran first and a config typo
+    (``trace = "traces"``) exited 2 even when --traces was given
+    explicitly. The CLI override is now honoured and the section is
+    never read in that case.
+    """
+    root = tmp_path / "cli-traces"
+    assert main(_run(tmp_path, f"trace = {bad_value}\n", ["--traces", str(root)])) == 0
+    out = capsys.readouterr().out
+    assert '"success": true' in out
+    assert root.exists()
+    assert list(root.iterdir()), "expected a trace episode under the CLI root"
