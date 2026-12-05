@@ -206,7 +206,9 @@ class SimBody(Body):
 
     def _stand_up(self, front: bool) -> bool:
         w = self.world
-        if not w.fallen or w.fell_forward is not front:
+        if not w.fallen:
+            return False
+            if w.fell_forward is not None and w.fell_forward is not front:
             return False
         w.fallen, w.fell_forward = False, None
         w.events.append("stood_up")
