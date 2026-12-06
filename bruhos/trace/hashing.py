@@ -23,13 +23,18 @@ def step_hash(step: Step, prev: str) -> str:
 
 
 def merkle_root(leaves: list[str]) -> str:
+    """Root over the step hashes. Leaves and nodes are domain-separated
+    (0x00 / 0x01 prefixes) and a lone last node is promoted unchanged, so
+    the root commits to the exact leaf list: duplicating the last leaf, or
+    presenting an internal node as a leaf, gives a different root."""
     if not leaves:
         return sha256_hex(b"")
-    level = [bytes.fromhex(h) for h in leaves]
+    level = [hashlib.sha256(b"\x00" + bytes.fromhex(h)).digest() for h in leaves]
     while len(level) > 1:
-        if len(level) % 2:
-            level.append(level[-1])
-        level = [hashlib.sha256(level[i] + level[i + 1]).digest() for i in range(0, len(level), 2)]
+        level = [
+            hashlib.sha256(b"\x01" + level[i] + level[i + 1]).digest() if i + 1 < len(level) else level[i]
+        for i in range(0, len(level), 2)
+        ]
     return level[0].hex()
 
 
