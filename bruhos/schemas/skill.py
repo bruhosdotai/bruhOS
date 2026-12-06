@@ -69,6 +69,8 @@ def parse_call(text: str, positional: dict[str, str] | None = None) -> SkillCall
         for part in (p.strip() for p in inner.split(",")):
             if "=" in part:
                 k, v = (s.strip() for s in part.split("=", 1))
+                if k in args:
+                    raise ValueError(f"{name} got repeated argument {k!r}: {text!r}")
             else:
                 k = (positional or {}).get(name)
                 if k is None:
