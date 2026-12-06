@@ -55,7 +55,7 @@ def parse_walk_number(value: Any, field: str) -> float:
     """
     try:
         number = float(value) if not isinstance(value, bool) else math.nan
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         number = math.nan
     if not math.isfinite(number):
         raise ValueError(f"[walk] {field} must be a finite number, got {value!r}")
