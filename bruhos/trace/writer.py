@@ -13,6 +13,11 @@ class TraceWriter:
         self.root = Path(root)
 
     def write(self, ep: Episode) -> Path:
+        # The id names one directory under the root. Anything else ("../x",
+        # "/abs", "a/b", "") would write the trace outside it, or into the
+        # root itself; an id read back from a trace file is not trusted here.
+        if ep.episode_id in ("", ".", "..") or "/" in ep.episode_id or "\\" in ep.episode_id:
+            raise ValueError(f"episode_id is not a plain directory name: {ep.episode_id!r}")
         d = self.root / ep.episode_id
         d.mkdir(parents=True, exist_ok=True)
         with (d / "steps.jsonl").open("w") as f:
