@@ -38,6 +38,18 @@ def test_chain_payload_has_hashes_not_video():
     assert set(p) == {"episode_id", "trace_root", "skillpack_hash", "brain_version", "success", "n_steps"}
 
 
+def test_writer_refuses_an_episode_id_that_escapes_the_root(tmp_path):
+    ep = _episode()
+    ep.episode_id = "../escape"
+    try:
+        LocalSink(tmp_path).emit(ep)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("an escaping episode_id was written")
+    assert not (tmp_path.parent / "escape").exists()
+
+
 def test_lerobot_frames_match_features():
     ep = _episode()
     frames = to_lerobot_frames(ep, episode_index=3)
