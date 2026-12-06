@@ -20,7 +20,7 @@ def test_parse_walk_number_accepts(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["fast", None, True, float("nan"), float("inf"), float("-inf")],
+    ["fast", None, True, float("nan"), float("inf"), float("-inf"), 10**400],
 )
 def test_parse_walk_number_rejects(value):
     with pytest.raises(ValueError, match=r"\[walk\] speed must be a finite number"):
