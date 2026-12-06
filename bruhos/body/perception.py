@@ -50,6 +50,10 @@ class ColorBlobDetector:
     label: str = "block"
     size_m: float = 0.04                 # TonyPi tabletop blocks are ~4 cm
     min_area_px: int = 300
+    # Circularity 4*pi*area/perimeter**2 at/above which a blob counts as round
+    # ("ball") instead of a block. Measured through this pipeline: circles
+    # 0.86-0.90, squares/rectangles 0.71-0.82, so 0.84 sits in the gap.
+    ball_circularity: float = 0.84
 
     def detect(self, frame) -> list[Detection]:
         import cv2
@@ -69,8 +73,15 @@ class ColorBlobDetector:
             area = cv2.contourArea(c)
             if area < self.min_area_px:
                 continue
+            perimeter = cv2.arcLength(c, True)
+            circularity = 4 * math.pi * area / (perimeter * perimeter) if perimeter > 0 else 0.0
+            # A round blob is a ball, not a block: without this every detection
+            # carried the "block" label, so Observation.find("yellow_ball")
+            # never matched on hardware even though the ball was in view
+            # (the sim labels the same ball "ball", as do the eval prompts).
+            blob_label = "ball" if circularity >= self.ball_circularity else self.label
             x, y, w, h = cv2.boundingRect(c)
-            out.append(Detection(self.label, color, round(self.camera.bearing(x + w / 2), 2),
+            out.append(Detection(blob_label, color, round(self.camera.bearing(x + w / 2), 2),
                                  self.camera.distance(max(w, h), self.size_m),
                                  round(min(1.0, area / (w * h)), 3)))
         return out
