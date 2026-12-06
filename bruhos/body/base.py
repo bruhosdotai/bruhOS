@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
+from typing import Any
 
 from bruhos.schemas import Observation
 
@@ -39,3 +41,22 @@ class Body(ABC):
 
     def close(self) -> None:
         pass
+
+
+def parse_walk_number(value: Any, field: str) -> float:
+    """Validate one eliza ``[walk]`` numeric setting.
+
+    The bridge receives these numbers as JSON, so a setting must be a
+    finite number: a non-numeric value crashes body load with a bare
+    ``float()``/``int()`` traceback instead, and NaN/Inf load fine but
+    serialize as ``NaN``/``Infinity`` — invalid JSON the bridge cannot
+    parse — so every motion command then fails with a misleading
+    "no response from bridge". Booleans are not numbers here either.
+    """
+    try:
+        number = float(value) if not isinstance(value, bool) else math.nan
+    except (TypeError, ValueError, OverflowError):
+        number = math.nan
+    if not math.isfinite(number):
+        raise ValueError(f"[walk] {field} must be a finite number, got {value!r}")
+    return number
