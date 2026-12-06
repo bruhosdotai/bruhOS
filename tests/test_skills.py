@@ -51,6 +51,19 @@ def test_shorthand_parse_rejects_second_positional():
     )
 
 
+def test_shorthand_parse_rejects_repeated_keyword():
+    pos = positional_args()
+    with pytest.raises(ValueError, match="repeated argument"):
+        parse_call("walk_toward(target=red_block, target=blue_block)", pos)
+    with pytest.raises(ValueError, match="repeated argument"):
+        parse_call("walk_toward(red_block, target=blue_block)", pos)
+    # controls still parse
+    assert parse_call("walk_toward(target=red_block)", pos) == SkillCall(
+        "walk_toward", {"target": "red_block"}
+    )
+    assert parse_call("kick(foot=left)", pos) == SkillCall("kick", {"foot": "left"})
+
+
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
