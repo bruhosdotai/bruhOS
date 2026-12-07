@@ -37,6 +37,18 @@ def test_zero_height_rejected_at_construction():
         CameraModel(height=0)
 
 
+def test_nan_width_rejected_at_construction():
+    # nan <= 0 is False, so a bare positivity check lets NaN through and
+    # focal_px/bearing() silently return NaN instead of failing fast.
+    with pytest.raises(ValueError):
+        CameraModel(width=float("nan"))
+
+
+def test_nan_height_rejected_at_construction():
+    with pytest.raises(ValueError):
+        CameraModel(height=float("nan"))
+
+
 def test_valid_geometry_unchanged():
     model = CameraModel(640, 480, 62.0)
     assert model.focal_px > 0

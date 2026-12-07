@@ -28,7 +28,12 @@ class CameraModel:
     hfov_deg: float = 62.0
 
     def __post_init__(self) -> None:
-        if self.width <= 0 or self.height <= 0:
+        if (
+            not math.isfinite(self.width)
+            or not math.isfinite(self.height)
+            or self.width <= 0
+            or self.height <= 0
+        ):
             raise ValueError(f"CameraModel needs positive width/height, got {self.width}x{self.height}")
         if not 0 < self.hfov_deg < 180:
             raise ValueError(f"CameraModel needs 0 < hfov_deg < 180, got {self.hfov_deg}")
