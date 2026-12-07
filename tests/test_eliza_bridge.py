@@ -81,6 +81,16 @@ def test_forward_heartbeats_then_stops(bridge):
     body.close()
 
 
+def test_invalid_walk_timings_are_refused_at_load():
+    # A non-positive or non-finite duration made _walk report success without
+    # moving (the end time is already past, or NaN); a bad heartbeat crashed
+    # in time.sleep. Refuse them before connecting.
+    for key in ("forward_s", "turn_s", "heartbeat_s"):
+        for bad in (0, -0.5, float("nan"), float("inf")):
+            with pytest.raises(ValueError, match=key):
+                ElizaBridgeBody({"body": {"url": "ws://127.0.0.1:1"}, "walk": {key: bad}})
+
+
 def test_turns_use_yaw_only(bridge):
     body = _body(bridge, turn_yaw=4.0)
     assert body.act("turn_right")
