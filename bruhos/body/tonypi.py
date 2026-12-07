@@ -37,7 +37,7 @@ class TonyPiBody(Body):
     def __init__(self, cfg: dict[str, Any]):
         body = cfg.get("body", {})
         self.name = body.get("name", "tonypi")
-        self.turn_step_deg = parse_positive_number(body.get("turn_step_deg", 15.0), "turn_step_deg")
+        self.turn_step_deg = parse_positive_number(body.get("turn_step_deg", 15.0), "turn_step_deg", maximum=360.0)
         self.actions: dict[str, str | None] = {p: None for p in PRIMITIVES} | cfg.get("actions", {})
         self.agc = _load_agc(body.get("sdk_path"))
         self.action_path = body.get("action_path")

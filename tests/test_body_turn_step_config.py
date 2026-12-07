@@ -21,11 +21,19 @@ def test_parse_positive_number_accepts(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["fast", None, True, float("nan"), float("inf"), float("-inf"), 0, 0.0, -15, -0.5, 10**400],
+    ["fast", None, True, float("nan"), float("inf"), float("-inf"), 0, 0.0, -15, -0.5, 10**400, 361, 720, 1000],
 )
 def test_parse_positive_number_rejects(value):
     with pytest.raises(ValueError, match=r"\[body\] turn_step_deg must be a finite number greater than 0"):
-        parse_positive_number(value, "turn_step_deg")
+        parse_positive_number(value, "turn_step_deg", maximum=360.0)
+
+
+def test_parse_positive_number_rejects_above_maximum():
+    # A step larger than a full revolution makes _scan turn zero times
+    # (int(360 / 720) == 0) yet report "not found after full scan".
+    with pytest.raises(ValueError, match=r"at most 360"):
+        parse_positive_number(720, "turn_step_deg", maximum=360.0)
+    assert parse_positive_number(360, "turn_step_deg", maximum=360.0) == 360.0
 
 
 def _eliza_body(monkeypatch, turn_step_deg):
@@ -34,7 +42,7 @@ def _eliza_body(monkeypatch, turn_step_deg):
     return ElizaBridgeBody({"body": {"turn_step_deg": turn_step_deg}})
 
 
-@pytest.mark.parametrize("bad", [0, "0", -15, "fast", None, True, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad", [0, "0", -15, "fast", None, True, float("nan"), float("inf"), 361, 720])
 def test_eliza_bridge_rejects_bad_turn_step_deg_at_load(monkeypatch, bad):
     with pytest.raises(ValueError, match=r"\[body\] turn_step_deg must be a finite number greater than 0"):
         _eliza_body(monkeypatch, bad)
@@ -51,7 +59,7 @@ def _tonypi_body(monkeypatch, turn_step_deg):
     return TonyPiBody({"body": {"turn_step_deg": turn_step_deg}})
 
 
-@pytest.mark.parametrize("bad", [0, -15, "fast", None, float("nan"), float("inf")])
+@pytest.mark.parametrize("bad", [0, -15, "fast", None, float("nan"), float("inf"), 361, 720])
 def test_tonypi_rejects_bad_turn_step_deg_at_load(monkeypatch, bad):
     with pytest.raises(ValueError, match=r"\[body\] turn_step_deg must be a finite number greater than 0"):
         _tonypi_body(monkeypatch, bad)

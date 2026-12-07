@@ -43,7 +43,7 @@ class Body(ABC):
         pass
 
 
-def parse_positive_number(value: Any, field: str) -> float:
+def parse_positive_number(value: Any, field: str, maximum: float | None = None) -> float:
     """Validate one ``[body]`` numeric setting that must be a finite number > 0.
 
     ``turn_step_deg`` divides 360 in the skill scan loop (``_scan``), so a
@@ -51,7 +51,12 @@ def parse_positive_number(value: Any, field: str) -> float:
     with ValueError from ``int(nan)``, and a negative or infinite value
     silently turns zero times yet reports "not found after full scan".
     A non-numeric value crashes body load with a bare ``float()`` traceback
-    instead. Booleans are not numbers here either.
+    instead. Booleans are not numbers here either. When ``maximum`` is
+    given, values above it are also rejected: a step larger than a full
+    revolution (``turn_step_deg`` > 360) makes ``int(360 / step)`` zero, so
+    ``_scan`` turns zero times yet still reports "not found after full
+    scan" — the same silent failure this validation removes for the
+    negative/infinite cases.
     """
     try:
         number = float(value) if not isinstance(value, bool) else math.nan
@@ -59,4 +64,9 @@ def parse_positive_number(value: Any, field: str) -> float:
         number = math.nan
     if not math.isfinite(number) or number <= 0:
         raise ValueError(f"[body] {field} must be a finite number greater than 0, got {value!r}")
+    if maximum is not None and number > maximum:
+        raise ValueError(
+            f"[body] {field} must be a finite number greater than 0 and at most {maximum:g}, "
+            f"got {value!r}"
+        )
     return number
