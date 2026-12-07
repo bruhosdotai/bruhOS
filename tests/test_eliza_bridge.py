@@ -70,6 +70,38 @@ def test_detection_from_bridge_entity():
     assert to_detection({"label": "box", "x": 2.0, "y": 0.0, "distance": 2.1}).name == "box"
 
 
+def test_detection_negative_distance_falls_back_to_xy():
+    # A negative distance must not survive: walk_toward treats any distance
+    # <= stop_distance_m as "reached" without moving.
+    d = to_detection({"label": "red block", "x": 0.5, "y": 0.0, "distance": -2.0})
+    assert d.distance_m == 0.5
+
+
+def test_detection_bad_distance_and_confidence_are_sanitized():
+    assert to_detection({"label": "box", "x": 3.0, "y": 4.0, "distance": "far"}).distance_m == 5.0
+    assert to_detection({"label": "box", "x": 3.0, "y": 4.0, "distance": float("nan")}).distance_m == 5.0
+    assert to_detection({"label": "box", "x": 1.0, "y": 0.0, "confidence": 2.5}).confidence == 1.0
+    assert to_detection({"label": "box", "x": 1.0, "y": 0.0, "confidence": -0.5}).confidence == 0.0
+    assert to_detection({"label": "box", "x": 1.0, "y": 0.0, "confidence": "high"}).confidence == 1.0
+    assert to_detection({"label": "box", "x": 1.0, "y": 0.0, "confidence": float("nan")}).confidence == 1.0
+
+
+def test_detection_non_finite_position_raises():
+    with pytest.raises(ValueError):
+        to_detection({"label": "red block", "x": float("inf"), "y": 0.0})
+
+
+def test_observe_skips_malformed_entity():
+    body = ElizaBridgeBody.__new__(ElizaBridgeBody)
+    body._telemetry, body._entities, body.frame, body.holding = {}, [
+        {"label": "red block", "x": "oops", "y": 0.0},
+        {"label": "blue block", "x": 1.0, "y": 0.0},
+    ], 0, None
+    body.fall_deg, body.forward_sign = 55.0, 1
+    obs = body.observe()
+    assert [o.name for o in obs.objects] == ["blue_block"]
+
+
 def test_forward_heartbeats_then_stops(bridge):
     body = _body(bridge)
     assert body.act("forward")
