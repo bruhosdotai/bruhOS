@@ -51,6 +51,42 @@ class ColorBlobDetector:
     size_m: float = 0.04                 # TonyPi tabletop blocks are ~4 cm
     min_area_px: int = 300
 
+    def __post_init__(self) -> None:
+        # A malformed [perception].hsv range from TOML passes construction and
+        # only crashes inside detect() — mid-run, with a cryptic OpenCV error
+        # (or a bare ValueError from unpacking) — after the robot has already
+        # started moving. Fail fast at load with the offending color named.
+        # Each color maps to a non-empty list of (lo, hi) ranges; each bound is
+        # three finite numbers (H 0-180, S/V 0-255) with lo <= hi per channel.
+        if not isinstance(self.hsv, dict):
+            raise ValueError(f"hsv must be a dict of color -> ranges, got {self.hsv!r}")
+        for color, ranges in self.hsv.items():
+            if isinstance(ranges, (str, bytes)) or not isinstance(ranges, (list, tuple)) or not ranges:
+                raise ValueError(f"hsv[{color!r}] must be a non-empty list of (lo, hi) ranges, got {ranges!r}")
+            for index, entry in enumerate(ranges):
+                if isinstance(entry, (str, bytes)) or not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                    raise ValueError(f"hsv[{color!r}][{index}] must be a (lo, hi) pair, got {entry!r}")
+                for bound_name, bound in zip(("lo", "hi"), entry):
+                    if isinstance(bound, (str, bytes)) or not isinstance(bound, (list, tuple)) or len(bound) != 3:
+                        raise ValueError(
+                            f"hsv[{color!r}][{index}] {bound_name} must be 3 numbers (H, S, V), got {bound!r}")
+                    for channel, value in zip(("H", "S", "V"), bound):
+                        if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                                or not math.isfinite(value):
+                            raise ValueError(
+                                f"hsv[{color!r}][{index}] {bound_name} {channel} must be a finite number, "
+                                f"got {value!r}")
+                lo, hi = entry
+                for channel, low, high, maximum in zip(("H", "S", "V"), lo, hi, (180, 255, 255)):
+                    if not 0 <= low <= maximum or not 0 <= high <= maximum:
+                        raise ValueError(
+                            f"hsv[{color!r}][{index}] {channel} must be in 0..{maximum}, "
+                            f"got lo={low!r} hi={high!r}")
+                    if low > high:
+                        raise ValueError(
+                            f"hsv[{color!r}][{index}] {channel} lo must not exceed hi, "
+                            f"got lo={low!r} hi={high!r}")
+
     def detect(self, frame) -> list[Detection]:
         import cv2
         import numpy as np
