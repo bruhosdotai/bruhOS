@@ -11,6 +11,7 @@ so walking primitives re-send ``walk.set`` while they run.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import threading
@@ -23,6 +24,8 @@ from bruhos._net import require_secure
 from bruhos.body.base import PRIMITIVES, Body
 from bruhos.schemas import Detection, Imu, Observation
 
+log = logging.getLogger(__name__)
+
 WALK_PRIMITIVES = ("forward", "turn_left", "turn_right")
 COLORS = {"red", "green", "blue", "yellow", "orange", "purple", "black", "white", "pink"}
 TOKEN_ENV = "ELIZA_AINEX_BRIDGE_AUTH_TOKEN"
@@ -32,19 +35,37 @@ class BridgeError(RuntimeError):
     pass
 
 
+def _finite_float(value: Any, default: float | None = None) -> float | None:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return v if math.isfinite(v) else default
+
+
 def to_detection(entity: dict[str, Any]) -> Detection:
-    """Bridge perception entity (robot frame: +x forward, +y left) -> bruhOS detection."""
+    """Bridge perception entity (robot frame: +x forward, +y left) -> bruhOS detection.
+
+    Telemetry is untrusted: a negative / non-finite / non-numeric ``distance``
+    falls back to ``hypot(x, y)`` (a negative distance would otherwise make
+    ``walk_toward`` report "reached" without moving), and ``confidence`` is
+    clamped to [0, 1] like the local color-blob detector does. A non-numeric
+    or non-finite position raises ValueError; callers skip such entities.
+    """
     words = str(entity.get("label", "object")).lower().split()
     color = words[0] if len(words) > 1 and words[0] in COLORS else None
     label = "_".join(words[1:] if color else words) or "object"
     x, y = float(entity.get("x", 0.0)), float(entity.get("y", 0.0))
-    dist = entity.get("distance")
+    if not (math.isfinite(x) and math.isfinite(y)):
+        raise ValueError(f"entity has non-finite position: {entity!r}")
+    dist = _finite_float(entity.get("distance"))
+    confidence = _finite_float(entity.get("confidence", 1.0), 1.0)
     return Detection(
         label=label,
         color=color,
         bearing_deg=round(math.degrees(math.atan2(y, x)), 1) if (x or y) else 0.0,
-        distance_m=round(float(dist), 3) if dist is not None else round(math.hypot(x, y), 3),
-        confidence=float(entity.get("confidence", 1.0)),
+        distance_m=round(dist, 3) if dist is not None and dist >= 0 else round(math.hypot(x, y), 3),
+        confidence=min(1.0, max(0.0, confidence)),
     )
 
 
@@ -153,8 +174,22 @@ class ElizaBridgeBody(Body):
         fallen = abs(roll) > self.fall_deg or abs(pitch) > self.fall_deg
         imu = Imu(roll_deg=round(roll, 1), pitch_deg=round(pitch, 1), fallen=fallen,
                   fell_forward=(pitch * self.forward_sign > 0) if fallen else None)
+        objects = []
+        for e in self._entities:
+            if not isinstance(e, dict):
+                # Telemetry is untrusted: a non-dict entry (null, 42, "oops")
+                # has no .get() for to_detection() to call, so skip it here
+                # instead of letting AttributeError kill the episode.
+                log.warning("skipping non-dict perception entity: %r", e)
+                continue
+            try:
+                objects.append(to_detection(e))
+            except (TypeError, ValueError):
+                # One malformed entity must not kill the episode (cf. _read,
+                # which already skips malformed frames); the rest still observe.
+                log.warning("skipping malformed perception entity: %r", e)
         return Observation(t=round(time.monotonic(), 3), frame=self.frame,
-                           objects=[to_detection(e) for e in self._entities], imu=imu, holding=self.holding)
+                           objects=objects, imu=imu, holding=self.holding)
 
     def act(self, primitive: str) -> bool:
         if self._halted.is_set() or self._closed.is_set():
