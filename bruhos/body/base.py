@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
+from typing import Any
 
 from bruhos.schemas import Observation
 
@@ -39,3 +41,22 @@ class Body(ABC):
 
     def close(self) -> None:
         pass
+
+
+def parse_positive_number(value: Any, field: str) -> float:
+    """Validate one ``[body]`` numeric setting that must be a finite number > 0.
+
+    ``turn_step_deg`` divides 360 in the skill scan loop (``_scan``), so a
+    zero value crashes every scan skill with ZeroDivisionError, NaN crashes
+    with ValueError from ``int(nan)``, and a negative or infinite value
+    silently turns zero times yet reports "not found after full scan".
+    A non-numeric value crashes body load with a bare ``float()`` traceback
+    instead. Booleans are not numbers here either.
+    """
+    try:
+        number = float(value) if not isinstance(value, bool) else math.nan
+    except (TypeError, ValueError, OverflowError):
+        number = math.nan
+    if not math.isfinite(number) or number <= 0:
+        raise ValueError(f"[body] {field} must be a finite number greater than 0, got {value!r}")
+    return number
