@@ -27,7 +27,14 @@ class MPU6050:
         return v - 65536 if v > 32767 else v
 
     def read(self) -> Imu:
-        ax, ay, az = (self._word(ACCEL_XOUT_H + 2 * i) / ACCEL_SCALE for i in range(3))
+        try:
+            ax, ay, az = (self._word(ACCEL_XOUT_H + 2 * i) / ACCEL_SCALE for i in range(3))
+        except OSError:
+            # A transient bus error (e.g. remote I/O error 121 on a flaky
+            # connection) is a recoverable fall, not a dead episode: the
+            # runtime's bounded recovery path stands the robot back up, and a
+            # persistent failure exhausts max_recoveries instead of raising.
+            return Imu(0.0, 0.0, True, None)
         roll = math.degrees(math.atan2(ay, az))
         pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az))) * self.forward_sign
         fallen = abs(pitch) > self.fall_deg or abs(roll) > self.fall_deg
