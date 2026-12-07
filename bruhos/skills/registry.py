@@ -36,6 +36,11 @@ class SkillSpec:
         return {
             "skill": self.name,
             "doc": self.doc,
+            # The positional arg is part of the shorthand contract
+            # (walk_toward(red_block)), so the catalog and the
+            # skillpack hash must commit to it: two catalogs that
+            # differ only here parse the same shorthand differently.
+            **({"positional": self.positional} if self.positional else {}),
             "args": {
                 k: {"type": a.type.__name__, "required": a.required,
                     **({"choices": list(a.choices)} if a.choices else {}),
