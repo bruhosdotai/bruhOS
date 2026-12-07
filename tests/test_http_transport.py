@@ -154,6 +154,65 @@ def test_http_post_retries_once_on_url_error(servers, monkeypatch):
     assert len(src.requests) == 1
 
 
+def test_http_post_retries_once_on_remote_disconnected_during_read(servers, monkeypatch):
+    # nalaa review on #349: r.read() raising RemoteDisconnected (a reset that
+    # lands while reading the response) is not a URLError, so it must still retry once.
+    import http.client
+
+    monkeypatch.setattr(openai_adapter, "_RETRY_DELAY_S", 0.0, raising=False)
+    src = servers()
+    calls = {"n": 0}
+    real_open = openai_adapter._opener.open
+
+    class _ResettingResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n=-1):
+            raise http.client.RemoteDisconnected("Connection closed")
+
+    def fake_open(req, timeout=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return _ResettingResponse()
+        return real_open(req, timeout=timeout)
+
+    monkeypatch.setattr(openai_adapter._opener, "open", fake_open)
+    raw = _post(src)
+    assert json.loads(raw)["choices"][0]["message"]["content"]
+    assert calls["n"] == 2
+    assert len(src.requests) == 1
+
+
+def test_http_post_gives_up_after_one_read_reset(monkeypatch):
+    import http.client
+
+    monkeypatch.setattr(openai_adapter, "_RETRY_DELAY_S", 0.0, raising=False)
+    calls = {"n": 0}
+
+    class _AlwaysResettingResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n=-1):
+            raise http.client.RemoteDisconnected("Connection closed")
+
+    def always_reset(req, timeout=None):
+        calls["n"] += 1
+        return _AlwaysResettingResponse()
+
+    monkeypatch.setattr(openai_adapter._opener, "open", always_reset)
+    with pytest.raises(http.client.RemoteDisconnected):
+        http_post("https://x/v1/chat/completions", {}, b"{}", 5)
+    assert calls["n"] == 2
+
+
 def test_http_post_does_not_retry_on_400(servers, monkeypatch):
     monkeypatch.setattr(openai_adapter, "_RETRY_DELAY_S", 0.0, raising=False)
     src = servers(fail_first_status=400)

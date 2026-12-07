@@ -45,6 +45,9 @@ PLACEHOLDER_KEYS = ("", "EMPTY")
 # Transient failures worth one retry: the brain POSTs are side-effect-free
 # (chat completions at temperature 0, policy inference), so re-asking is
 # safe. Other 4xx fail immediately; a second failure is raised as-is.
+# A reset can also land while reading the response (http.client.
+# RemoteDisconnected is a ConnectionError, not a URLError), so a dropped
+# read retries once too.
 _RETRYABLE_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
 _RETRY_DELAY_S = 1.0
 
@@ -64,6 +67,15 @@ def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) ->
                 continue
             raise
         except urllib.error.URLError:
+            if attempts == 0:
+                attempts += 1
+                time.sleep(_RETRY_DELAY_S)
+                continue
+            raise
+        except ConnectionError:
+            # A reset during r.read() (e.g. http.client.RemoteDisconnected)
+            # is not a URLError, but it is just as transient as one during
+            # connect, so it gets the same single retry.
             if attempts == 0:
                 attempts += 1
                 time.sleep(_RETRY_DELAY_S)
