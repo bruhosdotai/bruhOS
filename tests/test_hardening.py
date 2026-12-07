@@ -137,6 +137,17 @@ def test_bool_is_rejected_for_string_skill_args():
         validate(SkillCall("detect", {"target": True}))
 
 
+@pytest.mark.parametrize("bad", [None, ["box"], {"x": 1}, 42, 1.5])
+def test_non_string_is_rejected_for_string_skill_args(bad):
+    # str(None) == "None", str(["box"]) == "['box']", str(42) == "42": a
+    # brain emitting JSON null / a list / an object / a number for a target
+    # name was silently coerced into a target literally called "None" /
+    # "['box']" / "42" instead of being rejected. Only `foot` is saved
+    # today, by its choices check.
+    with pytest.raises(SkillError):
+        validate(SkillCall("detect", {"target": bad}))
+
+
 def test_int_and_whole_float_coercion_still_works():
     assert validate(SkillCall("follow_line", {"steps": 3})).args == {"steps": 3}
     assert validate(SkillCall("follow_line", {"steps": "3"})).args == {"steps": 3}

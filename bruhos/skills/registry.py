@@ -89,6 +89,12 @@ def validate(call: SkillCall) -> SkillCall:
             # "True": a JSON `true` must never silently become a step count,
             # a distance, or a target name. No skill arg has type bool.
             raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}")
+        if a.type is str and not isinstance(v, str):
+            # str(None) == "None" and str(["box"]) == "['box']": a JSON null
+            # / list / object / number for a target name must never silently
+            # become a target literally called "None" / "['box']" / "42".
+            # Only `foot` was saved before, by its choices check.
+            raise SkillError(f"{call.skill}.{k}: expected str, got {v!r}")
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
