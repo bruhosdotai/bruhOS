@@ -84,6 +84,11 @@ def validate(call: SkillCall) -> SkillCall:
                 out[k] = a.default
             continue
         v = call.args[k]
+        if isinstance(v, bool):
+            # bool is a subclass of int, so int(True) == 1 and str(True) ==
+            # "True": a JSON `true` must never silently become a step count,
+            # a distance, or a target name. No skill arg has type bool.
+            raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}")
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:

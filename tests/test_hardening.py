@@ -116,3 +116,30 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+@pytest.mark.parametrize("bad", [True, False])
+def test_bool_is_rejected_for_numeric_skill_args(bad):
+    # bool is a subclass of int, so int(True) == 1 and float(True) == 1.0 --
+    # a brain emitting JSON `true` for a step count or a distance was silently
+    # accepted as 1. The repo already treats bool as "not a number" in
+    # guard_no_joint_actions (brain/base.py); validate() must agree.
+    with pytest.raises(SkillError):
+        validate(SkillCall("follow_line", {"steps": bad}))
+    with pytest.raises(SkillError):
+        validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": bad}))
+
+
+def test_bool_is_rejected_for_string_skill_args():
+    # str(True) == "True": a boolean target would otherwise scan for a
+    # target literally called "True" instead of being rejected.
+    with pytest.raises(SkillError):
+        validate(SkillCall("detect", {"target": True}))
+
+
+def test_int_and_whole_float_coercion_still_works():
+    assert validate(SkillCall("follow_line", {"steps": 3})).args == {"steps": 3}
+    assert validate(SkillCall("follow_line", {"steps": "3"})).args == {"steps": 3}
+    assert validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": 0.5})).args[
+        "stop_distance_m"
+    ] == 0.5
