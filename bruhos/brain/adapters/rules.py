@@ -37,6 +37,23 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        m = re.search(
+            r"^\s*(?:please\s+)?(don t|dont|do not|never)\s+(ever\s+)?"
+            r"(pick up|get back up|get up|stand up|say hi|open your hand|let go|"
+            r"grab|take|get|hold|walk|go|come|approach|move|kick|follow|wave|greet|"
+            r"drop|release|look|face|turn|find|locate|search|detect|see|put|place|"
+            r"bring|carry|throw|scan)\b",
+            s,
+        )
+        if m:
+            # A negated command is a prohibition, not a command: "Don't pick
+            # up the red block." must not grab it. Strip the negated verb
+            # clause and plan the rest; nothing left means no plan. Stop
+            # words are excluded here: a negated stop is open PR #255's
+            # branch above, and a mid-sentence negation ("..., don't drop
+            # it") is left untouched.
+            rest = s[m.end():].strip()
+            return self.plan(rest, obs, catalog) if rest else []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
