@@ -40,3 +40,30 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"skill": "kick", "args": {}, "foot": "left"},
+        {"skill": "grab", "arg": {"target": "box"}},
+        {"skill": "wave", "args": {}, "extra": 1},
+    ],
+)
+def test_from_dict_rejects_unknown_top_level_keys(bad):
+    with pytest.raises(ValueError, match="unknown"):
+        SkillCall.from_dict(bad)
+
+
+def test_from_dict_accepts_only_skill_and_args():
+    assert SkillCall.from_dict({"skill": "kick", "args": {"foot": "left"}}) == SkillCall(
+        "kick", {"foot": "left"}
+    )
+    assert SkillCall.from_dict({"skill": "kick"}) == SkillCall("kick", {})
+
+
+def test_parse_plan_rejects_hoisted_arg():
+    from bruhos.brain.base import parse_plan
+
+    with pytest.raises(ValueError, match="unknown"):
+        parse_plan([{"skill": "kick", "args": {}, "foot": "left"}])
