@@ -51,4 +51,3 @@ def test_find_does_not_prefer_a_nan_or_negative_distance():
     ])
     found = obs.find("red_block")
     assert found is not None and found.distance_m == 0.5 and found.bearing_deg == 5.0
-
