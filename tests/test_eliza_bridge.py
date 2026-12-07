@@ -17,7 +17,8 @@ PROFILE = {"profile": {"actions": {"groups": {"stand": {"duration_s": 0.2}, "wav
 class FakeBridge:
     """Speaks the eliza_robot command-envelope protocol on a local port."""
 
-    def __init__(self, imu_pitch=0.0, deadman_after=None):
+    def __init__(self, imu_pitch=0.0, deadman_after=None, profile=PROFILE):
+        self.profile = profile
         self.commands: list[tuple[str, dict]] = []
         self.imu_pitch = imu_pitch
         self.deadman_after = deadman_after
@@ -36,7 +37,7 @@ class FakeBridge:
         for raw in ws:
             msg = json.loads(raw)
             self.commands.append((msg["command"], msg["payload"]))
-            data = PROFILE if msg["command"] == "profile.describe" else {}
+            data = self.profile if msg["command"] == "profile.describe" else {}
             ws.send(json.dumps({"type": "response", "request_id": msg["request_id"], "timestamp": "t",
                                 "ok": True, "backend": "fake", "message": "ok", "data": data}))
             if msg["command"] == "action.play" and self.deadman_after is not None:
@@ -68,6 +69,38 @@ def test_detection_from_bridge_entity():
     d = to_detection({"label": "red ball", "x": 1.0, "y": 1.0, "confidence": 0.5})
     assert (d.label, d.color, d.bearing_deg, d.distance_m) == ("ball", "red", 45.0, 1.414)
     assert to_detection({"label": "box", "x": 2.0, "y": 0.0, "distance": 2.1}).name == "box"
+
+
+def test_malformed_profile_durations_do_not_kill_construction():
+    # profile.describe comes from the same untrusted bridge as telemetry:
+    # a non-dict container or a non-numeric duration_s must not crash the
+    # constructor (a missing response already fails safe to {}). Bad durations
+    # fall back to the 1.0 s default instead of making _play report success
+    # without waiting (negative/NaN end time is already past).
+    def _profile(groups):
+        return {"profile": {"actions": {"groups": groups}}}
+
+    cases = [
+        (["not", "a", "dict"], {}),
+        ({"profile": ["not", "a", "dict"]}, {}),
+        (_profile(["stand"]), {}),
+        (_profile({"stand": "soon"}), {}),
+        (_profile({"stand": {"duration_s": "soon"}}), {"stand": 1.0}),
+        (_profile({"stand": {"duration_s": None}}), {"stand": 1.0}),
+        (_profile({"stand": {"duration_s": -2.0}}), {"stand": 1.0}),
+        (_profile({"stand": {"duration_s": 0}}), {"stand": 1.0}),
+        (_profile({"stand": {"duration_s": float("nan")}}), {"stand": 1.0}),
+        (_profile({"stand": {"duration_s": 0.2}, "wave": {"duration_s": "soon"}}),
+         {"stand": 0.2, "wave": 1.0}),
+    ]
+    for profile_data, expected in cases:
+        bridge = FakeBridge(profile=profile_data)
+        try:
+            body = _body(bridge)
+            assert body.durations == expected, (profile_data, body.durations)
+            body.close()
+        finally:
+            bridge.close()
 
 
 def test_forward_heartbeats_then_stops(bridge):
