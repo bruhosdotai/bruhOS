@@ -176,6 +176,12 @@ class ElizaBridgeBody(Body):
                   fell_forward=(pitch * self.forward_sign > 0) if fallen else None)
         objects = []
         for e in self._entities:
+            if not isinstance(e, dict):
+                # Telemetry is untrusted: a non-dict entry (null, 42, "oops")
+                # has no .get() for to_detection() to call, so skip it here
+                # instead of letting AttributeError kill the episode.
+                log.warning("skipping non-dict perception entity: %r", e)
+                continue
             try:
                 objects.append(to_detection(e))
             except (TypeError, ValueError):

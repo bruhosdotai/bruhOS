@@ -102,6 +102,21 @@ def test_observe_skips_malformed_entity():
     assert [o.name for o in obs.objects] == ["blue_block"]
 
 
+def test_observe_skips_non_dict_entity():
+    # A non-dict entry (null / 42 / "oops") has no .get() for to_detection();
+    # it must be skipped like any other malformed entity, not kill observe().
+    body = ElizaBridgeBody.__new__(ElizaBridgeBody)
+    body._telemetry, body._entities, body.frame, body.holding = {}, [
+        None,
+        42,
+        "oops",
+        {"label": "blue block", "x": 1.0, "y": 0.0},
+    ], 0, None
+    body.fall_deg, body.forward_sign = 55.0, 1
+    obs = body.observe()
+    assert [o.name for o in obs.objects] == ["blue_block"]
+
+
 def test_forward_heartbeats_then_stops(bridge):
     body = _body(bridge)
     assert body.act("forward")
