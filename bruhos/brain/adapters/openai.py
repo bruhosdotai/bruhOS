@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable
@@ -41,14 +42,36 @@ _opener = urllib.request.build_opener(_NoRedirect)
 MAX_RESPONSE_BYTES = 4 << 20
 PLACEHOLDER_KEYS = ("", "EMPTY")
 
+# Transient failures worth one retry: the brain POSTs are side-effect-free
+# (chat completions at temperature 0, policy inference), so re-asking is
+# safe. Other 4xx fail immediately; a second failure is raised as-is.
+_RETRYABLE_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
+_RETRY_DELAY_S = 1.0
+
 
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with _opener.open(req, timeout=timeout) as r:
-        data = r.read(MAX_RESPONSE_BYTES + 1)
-    if len(data) > MAX_RESPONSE_BYTES:
-        raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
-    return data
+    attempts = 0
+    while True:
+        try:
+            with _opener.open(req, timeout=timeout) as r:
+                data = r.read(MAX_RESPONSE_BYTES + 1)
+        except urllib.error.HTTPError as e:
+            # HTTPError subclasses URLError, so it must be caught first.
+            if attempts == 0 and e.code in _RETRYABLE_HTTP_STATUSES:
+                attempts += 1
+                time.sleep(_RETRY_DELAY_S)
+                continue
+            raise
+        except urllib.error.URLError:
+            if attempts == 0:
+                attempts += 1
+                time.sleep(_RETRY_DELAY_S)
+                continue
+            raise
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
+        return data
 
 
 class OpenAICompatPlanner(Planner):
