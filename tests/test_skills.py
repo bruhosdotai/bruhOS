@@ -1,6 +1,6 @@
 import pytest
 
-from bruhos.schemas import SkillCall, parse_call
+from bruhos.schemas import Detection, Observation, SkillCall, parse_call
 from bruhos.skills import SKILLS, SkillError, catalog_hash, validate
 from bruhos.skills.registry import positional_args
 
@@ -40,3 +40,15 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+def test_find_does_not_prefer_a_nan_or_negative_distance():
+    obs = Observation(t=0, frame=0, objects=[
+        Detection("block", "red", 0.0, float("nan")),
+        Detection("block", "red", 0.0, -2.0),
+        Detection("block", "red", float("nan"), 0.5),
+        Detection("block", "red", 5.0, 0.5),
+    ])
+    found = obs.find("red_block")
+    assert found is not None and found.distance_m == 0.5 and found.bearing_deg == 5.0
+
