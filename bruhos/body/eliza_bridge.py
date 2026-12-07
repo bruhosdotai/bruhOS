@@ -142,8 +142,35 @@ class ElizaBridgeBody(Body):
             resp = self._send("profile.describe", {})
         except BridgeError:
             return {}
-        groups = resp.get("data", {}).get("profile", {}).get("actions", {}).get("groups", {})
-        return {k: float(v.get("duration_s", 1.0)) for k, v in groups.items() if isinstance(v, dict)}
+        # profile.describe comes from the same untrusted bridge as telemetry:
+        # a non-dict container or a non-numeric duration must not crash the
+        # constructor (a missing response already fails safe to {}). A bad
+        # duration falls back to 1.0 s: a negative/NaN duration would make
+        # _play report success without waiting (end time already past).
+        if not isinstance(resp, dict):
+            return {}
+        data = resp.get("data", {})
+        if not isinstance(data, dict):
+            return {}
+        profile = data.get("profile", {})
+        if not isinstance(profile, dict):
+            return {}
+        actions = profile.get("actions", {})
+        if not isinstance(actions, dict):
+            return {}
+        groups = actions.get("groups", {})
+        if not isinstance(groups, dict):
+            return {}
+        out: dict[str, float] = {}
+        for name, v in groups.items():
+            if not isinstance(v, dict):
+                continue
+            try:
+                dur = float(v.get("duration_s", 1.0))
+            except (TypeError, ValueError):
+                dur = 1.0
+            out[name] = dur if math.isfinite(dur) and dur > 0 else 1.0
+        return out
 
     def observe(self) -> Observation:
         self.frame += 1
