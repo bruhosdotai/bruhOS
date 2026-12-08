@@ -94,7 +94,7 @@ class SimBody(Body):
             dist, bearing = w.relative(o)
             if dist <= RANGE_M and abs(bearing) <= FOV_DEG:
                 objs.append(Detection(o.label, o.color, round(bearing, 2), round(dist, 3)))
-        imu = Imu(pitch_deg=(80.0 if w.fell_forward else -80.0) if w.fallen else 0.0,
+        imu = Imu(pitch_deg=(80.0 if w.fell_forward else -80.0) if w.fallen and w.fell_forward is not None else 0.0,
                   fallen=w.fallen, fell_forward=w.fell_forward if w.fallen else None)
         line = LineReading(visible=w.line_m > 0 and not w.fallen, offset=0.0)
         return Observation(t=round(self.t, 3), frame=self.frame, objects=objs, imu=imu, line=line,
@@ -206,7 +206,7 @@ class SimBody(Body):
 
     def _stand_up(self, front: bool) -> bool:
         w = self.world
-        if not w.fallen or w.fell_forward is not front:
+        if not w.fallen or (w.fell_forward is not None and w.fell_forward is not front):
             return False
         w.fallen, w.fell_forward = False, None
         w.events.append("stood_up")
