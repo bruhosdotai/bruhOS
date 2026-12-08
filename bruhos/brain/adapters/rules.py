@@ -56,6 +56,14 @@ class RulesPlanner(Planner):
                 return [_c("walk_toward", target=_target(s) or "ball", stop_distance_m=0.12), _c("kick", foot=foot)]
             return [_c("kick", foot=foot)]
         if has("follow"):
+            obj = _target(s)
+            # "Follow the red block." names an object, not the floor line:
+            # walk toward it. Only a bare line reference ("Follow the
+            # line.", "Follow the red line.") or no target at all keeps
+            # the floor-line skill. There is no follow-object skill in
+            # the v0.1 whitelist, so walk_toward is the nearest one.
+            if obj and not obj.endswith("line"):
+                return [_c("walk_toward", target=obj)]
             return [_c("follow_line")]
         if has("wave", "hello", "hi", "greet", "say hi"):
             return [_c("wave")]
