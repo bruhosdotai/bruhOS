@@ -12,6 +12,29 @@ COLORS = {"red", "blue", "green", "yellow", "black", "white", "orange", "purple"
 NOUNS = {"block": "block", "cube": "block", "brick": "block", "box": "box", "bin": "box",
          "basket": "box", "ball": "ball", "line": "line"}
 
+# Verbs a negated clause can forbid (same list as the leading-negation
+# guard in #354, minus stop/halt/freeze: a negated stop is #255's branch).
+_NEG_VERBS = (r"pick up|get back up|get up|stand up|say hi|open your hand|let go|"
+              r"grab|take|get|hold|walk|go|come|approach|move|kick|follow|wave|greet|"
+              r"drop|release|look|face|turn|find|locate|search|detect|see|put|place|"
+              r"bring|carry|throw|scan")
+_NEG_CLAUSE = re.compile(
+    r"(?:[,;]\s*(?:but\s+)?|\s+but\s+|\s+and\s+)"
+    r"(?:don'?t|do not|never)\s+(?:ever\s+)?"
+    rf"(?:{_NEG_VERBS})\b[^,;.]*",
+    re.IGNORECASE)
+
+
+def _strip_negated_clauses(text: str) -> str:
+    """Drop a prohibition that follows a clause boundary.
+
+    A leading negation ("Don't kick the ball.") is #354's branch and is
+    left untouched here; only a negated clause after ``,`` / ``;`` /
+    ``but`` / ``and`` is removed, so "Walk to the box, don't kick the
+    ball." plans the walk to the box instead of kicking the ball.
+    """
+    return _NEG_CLAUSE.sub("", text)
+
 
 def _target(text: str) -> str | None:
     words = re.findall(r"[a-z]+", text.lower())
@@ -32,7 +55,7 @@ class RulesPlanner(Planner):
     version = "rules-0.1"
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
-        s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
+        s = " " + re.sub(r"[^a-z ]+", " ", _strip_negated_clauses(instruction).lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
         if has("stop", "halt", "freeze"):
