@@ -106,7 +106,16 @@ class Runtime:
                 ep.end_reason = "stopped"
                 return
             before = self.body.observe()
-            outcome = run_skill(self.ctx, call)
+            try:
+                outcome = run_skill(self.ctx, call)
+            except Exception as e:
+                # A skill that raises (e.g. a hardware fault the body did not
+                # convert to False) must fail like any other skill failure --
+                # recorded, then replanned once -- not kill the episode with a
+                # traceback. The brain-failure path above already does this
+                # for plan(); dispatch deserves the same treatment.
+                log.exception("skill %s raised", call.skill)
+                outcome = Outcome(Status.FAILED, f"raised {type(e).__name__}: {e}")
             after = self.body.observe()
             self._record(ep, "stop" if call.skill == "stop" else "skill", call, outcome, before, after)
 
@@ -143,7 +152,14 @@ class Runtime:
                 return None
             ep.recoveries += 1
             call = SkillCall("stand_up")
-            outcome = run_skill(self.ctx, call)
+            try:
+                outcome = run_skill(self.ctx, call)
+            except Exception as e:
+                # Same as dispatch in _run: a raising stand_up burns one
+                # recovery attempt and is recorded as a failed recovery, it
+                # must not kill the episode with a traceback.
+                log.exception("stand_up raised during recovery")
+                outcome = Outcome(Status.FAILED, f"raised {type(e).__name__}: {e}")
             after = self.body.observe()
             self._record(ep, "recovery", call, outcome, obs, after)
             obs = after
