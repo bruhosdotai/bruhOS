@@ -25,6 +25,14 @@ def test_bad_args_rejected():
         validate(SkillCall("wave", {"servo_7": 1500}))
 
 
+def test_fractional_steps_are_rejected_not_truncated():
+    # int(0.5) is 0, which follow_line would report as a successful
+    # zero-step follow; a fractional step count is a bad plan, not 0.
+    with pytest.raises(SkillError):
+        validate(SkillCall("follow_line", {"steps": 0.5}))
+    assert validate(SkillCall("follow_line", {"steps": 3.0})).args["steps"] == 3
+
+
 def test_defaults_filled():
     assert validate(SkillCall("kick")).args == {"foot": "right"}
     assert validate(SkillCall("walk_toward", {"target": "box"})).args["stop_distance_m"] == 0.1
