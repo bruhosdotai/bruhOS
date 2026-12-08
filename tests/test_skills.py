@@ -1,7 +1,8 @@
 import pytest
 
-from bruhos.schemas import SkillCall, parse_call
-from bruhos.skills import SKILLS, SkillError, catalog_hash, validate
+from bruhos.schemas import SkillCall, Status, parse_call
+from bruhos.sim import SimBody, World
+from bruhos.skills import SKILLS, SkillContext, SkillError, catalog_hash, run_skill, validate
 from bruhos.skills.registry import positional_args
 
 V01 = {"look_at", "detect", "walk_toward", "follow_line", "grab", "release", "kick", "wave", "stand_up", "stop"}
@@ -23,6 +24,14 @@ def test_bad_args_rejected():
         validate(SkillCall("walk_toward", {}))
     with pytest.raises(SkillError):
         validate(SkillCall("wave", {"servo_7": 1500}))
+
+
+def test_kick_and_wave_fail_when_the_body_cannot_act():
+    body = SimBody(World())
+    body.halt()
+    ctx = SkillContext(body=body)
+    assert run_skill(ctx, SkillCall("kick", {"foot": "right"})).status is Status.FAILED
+    assert run_skill(ctx, SkillCall("wave", {})).status is Status.FAILED
 
 
 def test_defaults_filled():
