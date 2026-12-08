@@ -98,20 +98,50 @@ def cmd_skills(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_verify(a: argparse.Namespace) -> int:
-    from bruhos.trace import load_episode, verify_episode
+TRACE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError)
 
-    ep = load_episode(a.path)
+
+def _load_trace_or_error(path: str) -> tuple[object, int]:
+    """Load a saved episode, or print a clean error and return exit code 2.
+
+    A trace directory that is missing, truncated or hand-edited is not a
+    programming error: ``load_episode`` raises FileNotFoundError / KeyError /
+    JSONDecodeError for it, and the ``verify`` / ``lerobot`` commands must
+    report that as a usage error (exit 2, like a TAMPERED trace) instead of
+    dumping a traceback and exiting 1.
+    """
+    from bruhos.trace import load_episode
+
+    try:
+        return load_episode(path), 0
+    except TRACE_ERRORS as e:
+        print(f"bruhos: error: cannot load trace {path!r}: {e}", file=sys.stderr)
+        return None, 2
+
+
+def cmd_verify(a: argparse.Namespace) -> int:
+    from bruhos.trace import verify_episode
+
+    ep, code = _load_trace_or_error(a.path)
+    if ep is None:
+        return code
     ok = verify_episode(ep)
     print(f"{'OK' if ok else 'TAMPERED'}  trace_root={ep.trace_root}  steps={len(ep.steps)}")
     return 0 if ok else 2
 
 
 def cmd_lerobot(a: argparse.Namespace) -> int:
-    from bruhos.trace import LEROBOT_FEATURES, load_episode, to_lerobot_frames
+    from bruhos.trace import LEROBOT_FEATURES, to_lerobot_frames
 
-    ep = load_episode(a.path)
-    print(json.dumps({"features": LEROBOT_FEATURES, "frames": to_lerobot_frames(ep)}, indent=2))
+    ep, code = _load_trace_or_error(a.path)
+    if ep is None:
+        return code
+    try:
+        frames = to_lerobot_frames(ep)
+    except TRACE_ERRORS as e:
+        print(f"bruhos: error: cannot convert trace {a.path!r} to LeRobot frames: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps({"features": LEROBOT_FEATURES, "frames": frames}, indent=2))
     return 0
 
 
