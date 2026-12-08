@@ -1,5 +1,8 @@
+import math
 import threading
 import time
+
+import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
@@ -93,3 +96,11 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+@pytest.mark.parametrize("bad", [-0.1, 1.1, math.nan, math.inf, -math.inf])
+def test_fall_prob_must_be_a_probability(bad):
+    with pytest.raises(ValueError, match="fall_prob"):
+        SimBody(fall_prob=bad)
+    assert SimBody(fall_prob=0.0).fall_prob == 0.0
+    assert SimBody(fall_prob=1.0).fall_prob == 1.0
