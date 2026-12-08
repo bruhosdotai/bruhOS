@@ -4,9 +4,10 @@ import time
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
 from bruhos.runtime import Runtime
-from bruhos.schemas import SkillCall
+from bruhos.schemas import Episode, SkillCall, Step
 from bruhos.sim.kinematic import SimBody, World
 from bruhos.trace import Sink, SinkDispatcher
+from bruhos.trace.hashing import seal, verify_episode
 
 
 class FixedPlanner(Planner):
@@ -93,3 +94,22 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_queued_episode_is_snapshotted_at_submit():
+    started, release, seen = threading.Event(), threading.Event(), []
+    class BlockingSink(Sink):
+        name = "blocking"
+        def emit(self, ep):
+            started.set(); release.wait(5); seen.append(ep); return {}
+    def episode(episode_id):
+        ep = Episode(episode_id, "Wave hello.", "rules", "sim", 0.0, success=True, steps=[Step(0, 0.0, {"skill": "wave", "args": {}}, {"status": "ok"}, {})])
+        seal(ep); return ep
+    d = SinkDispatcher([BlockingSink()])
+    d.submit(episode("ep1")); assert started.wait(2)
+    queued = episode("ep2"); d.submit(queued)
+    queued.instruction = "mutated after submit"; queued.success = False
+    release.set(); assert d.flush(5); d.close()
+    assert seen[1].instruction == "Wave hello." and seen[1].success
+    assert verify_episode(seen[1])
+
