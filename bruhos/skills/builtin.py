@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from bruhos.schemas import Observation, Outcome, Status
 
 from .registry import Arg, SkillContext, SkillSpec, skill
@@ -18,9 +20,12 @@ def _fallen(obs: Observation) -> Outcome | None:
 
 
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
-    """Turn in place until ``target`` is in view. One full revolution at most."""
+    """Turn in place until ``target`` is in view, covering a full revolution."""
     obs = ctx.body.observe()
-    turns = int(360 / ctx.body.turn_step_deg)
+    # ceil, not int: int(360 / step) truncates, so a step that does not divide
+    # 360 (e.g. 100 deg -> 3 turns = 300 deg) leaves a blind wedge the scan
+    # never looks into and reports a target that exists as "not found".
+    turns = math.ceil(360 / ctx.body.turn_step_deg)
     for _ in range(turns):
         if (f := _fallen(obs)):
             return f, obs
