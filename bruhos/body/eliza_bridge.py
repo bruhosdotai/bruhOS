@@ -32,6 +32,14 @@ class BridgeError(RuntimeError):
     pass
 
 
+def _finite_float(value: Any, default: float | None = None) -> float | None:
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return v if math.isfinite(v) else default
+
+
 def to_detection(entity: dict[str, Any]) -> Detection:
     """Bridge perception entity (robot frame: +x forward, +y left) -> bruhOS detection."""
     words = str(entity.get("label", "object")).lower().split()
@@ -148,8 +156,14 @@ class ElizaBridgeBody(Body):
     def observe(self) -> Observation:
         self.frame += 1
         tel = self._telemetry
-        roll = math.degrees(float(tel.get("imu_roll", 0.0)))
-        pitch = math.degrees(float(tel.get("imu_pitch", 0.0)))
+        # IMU telemetry is untrusted like the perception entities (#352):
+        # a non-numeric value raises out of float(), and a NaN/Inf value
+        # either poisons the trace (NaN is not valid JSON) or fakes a fall
+        # (abs(inf) > fall_deg). A bad reading falls back to level (0.0):
+        # the bridge re-sends telemetry every frame, so one bad frame must
+        # not kill the episode or burn the recovery budget on a phantom fall.
+        roll = math.degrees(_finite_float(tel.get("imu_roll", 0.0), 0.0))
+        pitch = math.degrees(_finite_float(tel.get("imu_pitch", 0.0), 0.0))
         fallen = abs(roll) > self.fall_deg or abs(pitch) > self.fall_deg
         imu = Imu(roll_deg=round(roll, 1), pitch_deg=round(pitch, 1), fallen=fallen,
                   fell_forward=(pitch * self.forward_sign > 0) if fallen else None)
