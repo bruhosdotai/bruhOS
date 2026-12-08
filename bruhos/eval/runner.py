@@ -27,6 +27,10 @@ def load_prompts(path: str | Path = PROMPTS) -> list[dict[str, Any]]:
 
 
 def check(expect: str, ep: Episode, world: World) -> bool:
+    """Does one expectation hold? An expectation kind the checker does not
+    understand can never hold: the prompt fails (and is listed as unmet, so
+    a typo stays visible) instead of raising and aborting the whole eval --
+    one bad prompt entry must not throw away the other nineteen results."""
     kind, _, arg = expect.partition(":")
     if kind == "event":
         return arg in world.events
@@ -44,7 +48,7 @@ def check(expect: str, ep: Episode, world: World) -> bool:
         return ep.end_reason == "stopped" and ep.success
     if kind == "no_plan":
         return not ep.plan and ep.end_reason == "no plan for instruction"
-    raise ValueError(f"unknown expectation {expect!r}")
+    return False
 
 
 @dataclass

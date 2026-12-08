@@ -29,6 +29,23 @@ def test_recovery_reported_separately():
     assert 0 <= s["completion_rate"] <= 1
 
 
+def test_unknown_expectation_fails_its_prompt_not_the_eval():
+    # One prompt with a typo'd `expect` kind ("bogus:x") used to abort the
+    # whole eval with ValueError, so the prompts before and after it never
+    # ran and no report came back at all. An expectation the checker does
+    # not understand can never hold, so that prompt fails -- and is listed
+    # as unmet, so the typo stays visible -- while the rest of the eval
+    # still runs and reports.
+    prompts = [
+        {"text": "Wave hello.", "expect": ["success"]},
+        {"text": "Wave hello.", "expect": ["bogus:x"]},
+        {"text": "Wave hello.", "expect": ["success"]},
+    ]
+    r = run_eval(RulesPlanner, prompts=prompts)
+    assert [x.passed for x in r.results] == [True, False, True]
+    assert r.results[1].failed_checks == ["bogus:x"]
+
+
 def test_english_is_default():
     assert SpeechConfig().language == "en"
 
