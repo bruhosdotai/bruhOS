@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import queue
@@ -100,7 +101,9 @@ class SinkDispatcher:
         self._t.start()
 
     def submit(self, ep: Episode) -> None:
-        self._q.put(ep)
+        # Snapshot: the caller keeps (and may mutate) the Episode while it sits
+        # in the queue; sinks must persist the episode as sealed at submit time.
+        self._q.put(copy.deepcopy(ep))
 
     def _run(self) -> None:
         while (ep := self._q.get()) is not None:
