@@ -98,6 +98,8 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
             if err:
                 return err
             continue
+        if not math.isfinite(d.bearing_deg):
+            return Outcome(Status.FAILED, f"no usable bearing for {target}")
         if d.distance_m is not None and d.distance_m <= stop_at:
             return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
