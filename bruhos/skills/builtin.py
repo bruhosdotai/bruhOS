@@ -137,6 +137,13 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("grab", "Close the hand on the object in reach."))
 def grab(ctx: SkillContext, args: dict) -> Outcome:
+    obs = ctx.body.observe()
+    if (f := _fallen(obs)):
+        return f
+    if obs.holding is not None:
+        # A body whose act() cannot refuse (TonyPi / eliza: the group runs
+        # whenever it exists) would otherwise report a re-grip as success.
+        return Outcome(Status.FAILED, "hand full")
     if not ctx.body.act("grab"):
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")
@@ -146,7 +153,15 @@ def grab(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("release", "Open the hand."))
 def release(ctx: SkillContext, args: dict) -> Outcome:
-    before = ctx.body.observe().holding
+    obs = ctx.body.observe()
+    if (f := _fallen(obs)):
+        return f
+    if obs.holding is None:
+        # Same no-op trap as grab: act() succeeds on TonyPi / eliza even
+        # with an empty hand, so an unchecked release reports OK
+        # "released None" instead of failing.
+        return Outcome(Status.FAILED, "hand empty")
+    before = obs.holding
     if not ctx.body.act("release"):
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "hand empty")
