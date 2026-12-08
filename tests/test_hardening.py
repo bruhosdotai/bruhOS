@@ -12,7 +12,7 @@ from bruhos.body.base import Body
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.dashboard import Handler
-from bruhos.schemas import Imu, LineReading, Observation, SkillCall, Status
+from bruhos.schemas import Detection, Imu, LineReading, Observation, SkillCall, Status
 from bruhos.skills import SkillContext, SkillError, run_skill, validate
 
 
@@ -116,3 +116,39 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+class NanSensors(Body):
+    name = "nan_sensors"
+    turn_step_deg = 15.0
+
+    def __init__(self):
+        self.acts = []
+
+    def observe(self):
+        return Observation(
+            t=0,
+            frame=0,
+            objects=[Detection("block", "red", bearing_deg=float("nan"), distance_m=1.0)],
+            imu=Imu(),
+            line=LineReading(visible=True, offset=float("nan")),
+        )
+
+    def act(self, primitive):
+        self.acts.append(primitive)
+        return True
+
+    def halt(self):
+        pass
+
+
+def test_non_finite_sensor_readings_do_not_drive_the_body_forward():
+    for call in (
+        SkillCall("walk_toward", {"target": "red_block"}),
+        SkillCall("look_at", {"target": "red_block"}),
+        SkillCall("follow_line", {"steps": 3}),
+    ):
+        body = NanSensors()
+        out = run_skill(SkillContext(body, max_steps=50), call)
+        assert out.status is Status.FAILED, call
+        assert "forward" not in body.acts, call
