@@ -119,11 +119,15 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested")
         if obs.line.offset > LINE_DEADBAND:
-            ctx.body.act("turn_right")
+            primitive = "turn_right"
         elif obs.line.offset < -LINE_DEADBAND:
-            ctx.body.act("turn_left")
+            primitive = "turn_left"
         else:
-            ctx.body.act("forward")
+            primitive = "forward"
+        if not ctx.body.act(primitive):
+            obs = ctx.body.observe()
+            return _fallen(obs) or Outcome(Status.FAILED, "could not follow the line", {"steps": done})
+        if primitive == "forward":
             done += 1
         obs = ctx.body.observe()
         if (f := _fallen(obs)):
