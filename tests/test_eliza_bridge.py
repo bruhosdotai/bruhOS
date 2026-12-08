@@ -5,6 +5,7 @@ import time
 import pytest
 
 pytest.importorskip("websockets")
+from websockets.exceptions import ConnectionClosed  # noqa: E402
 from websockets.sync.server import serve  # noqa: E402
 
 from bruhos.body.eliza_bridge import ElizaBridgeBody, to_detection  # noqa: E402
@@ -143,3 +144,36 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def _dead_socket_body():
+    body = ElizaBridgeBody.__new__(ElizaBridgeBody)
+    body._halted, body._closed, body._deadman = threading.Event(), threading.Event(), threading.Event()
+    body._lock, body._pending = threading.Lock(), {}
+    body.timeout = 0.5
+    body.actions, body.durations, body.holding = {"wave": "wave"}, {"wave": 0.0}, None
+
+    class DeadWS:
+        def send(self, data):
+            raise ConnectionClosed(None, None)
+
+    body.ws = DeadWS()
+    return body
+
+
+def test_dropped_socket_reports_failure_not_traceback():
+    # A socket that dies mid-episode raises ConnectionClosed out of ws.send,
+    # not BridgeError: act() only catches BridgeError, so the exception used
+    # to kill the episode instead of the body reporting False like any other
+    # bridge failure -- and halt() crashed the same way. The reader thread
+    # also notices the drop and sets _closed, but the send can fail first.
+    body = _dead_socket_body()
+    assert body.act("wave") is False
+    body.halt()  # must not raise either
+
+
+def test_send_failure_is_bridge_error():
+    from bruhos.body.eliza_bridge import BridgeError
+
+    with pytest.raises(BridgeError, match="send to bridge failed"):
+        _dead_socket_body()._send("action.play", {"name": "wave"})
