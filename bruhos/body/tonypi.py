@@ -89,9 +89,17 @@ class TonyPiBody(Body):
         with self._lock:
             kw = {"path": self.action_path} if self.action_path else {}
             try:
-                self.agc.runActionGroup(group, **kw)
-            except TypeError:
-                self.agc.runActionGroup(group)
+                try:
+                    self.agc.runActionGroup(group, **kw)
+                except TypeError:
+                    # Older SDKs take no path kwarg: retry without it.
+                    self.agc.runActionGroup(group)
+            except Exception:
+                # A hardware failure (serial glitch, missing group file, ...)
+                # is "could not run it", not a crash: the Body contract is
+                # to return False so the runtime records FAILED and can
+                # replan, instead of the exception killing the episode.
+                return False
         if primitive == "grab":
             self.holding = "object"
         elif primitive == "release":
