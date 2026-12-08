@@ -1,4 +1,5 @@
 import json
+import math
 import threading
 import time
 
@@ -143,3 +144,36 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def _observe_body(telemetry):
+    body = ElizaBridgeBody.__new__(ElizaBridgeBody)
+    body._telemetry, body._entities, body.frame, body.holding = telemetry, [], 0, None
+    body.fall_deg, body.forward_sign = 55.0, 1
+    return body
+
+
+def test_observe_sanitizes_bad_imu_telemetry():
+    # IMU telemetry is untrusted like the perception entities (#352): a
+    # non-numeric value raised out of observe() and killed the episode, a
+    # NaN poisoned the trace (not valid JSON), and an Inf faked a fall
+    # (abs(inf) > fall_deg) that burned the recovery budget. All of them
+    # now read as level, and good values still pass through unchanged.
+    for tel in ({"imu_roll": "oops", "imu_pitch": 0.0},
+                {"imu_roll": 0.0, "imu_pitch": None},
+                {"imu_roll": 0.0, "imu_pitch": float("nan")},
+                {"imu_roll": float("inf"), "imu_pitch": 0.0},
+                {"imu_roll": 0.0, "imu_pitch": float("-inf")}):
+        obs = _observe_body(tel).observe()
+        assert (obs.imu.roll_deg, obs.imu.pitch_deg, obs.imu.fallen) == (0.0, 0.0, False)
+        assert math.isfinite(obs.imu.roll_deg) and math.isfinite(obs.imu.pitch_deg)
+        json.dumps(obs.to_dict(), allow_nan=False)  # NaN/Inf must never reach the trace
+
+
+def test_observe_keeps_good_imu_telemetry():
+    obs = _observe_body({"imu_roll": 0.1, "imu_pitch": 1.0}).observe()
+    assert (obs.imu.roll_deg, obs.imu.pitch_deg) == (5.7, 57.3)
+    assert obs.imu.fallen and obs.imu.fell_forward is True
+    obs = _observe_body({"imu_roll": -0.1, "imu_pitch": -1.0}).observe()
+    assert (obs.imu.roll_deg, obs.imu.pitch_deg) == (-5.7, -57.3)
+    assert obs.imu.fallen and obs.imu.fell_forward is False
