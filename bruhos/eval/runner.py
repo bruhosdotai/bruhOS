@@ -6,6 +6,7 @@ finishes counts as completed *and* as a recovery.
 
 from __future__ import annotations
 
+import math
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,7 +24,47 @@ FACING_DEG = 8.0
 
 def load_prompts(path: str | Path = PROMPTS) -> list[dict[str, Any]]:
     with open(path, "rb") as f:
-        return tomllib.load(f)["prompt"]
+        prompts = tomllib.load(f)["prompt"]
+    for i, p in enumerate(prompts):
+        if isinstance(p, dict):
+            validate_world_overrides(p.get("world", {}), f"prompt {i}", p.get("text", "?"))
+    return prompts
+
+
+# Scalar World fields a prompt's [world] table may override, by the type the
+# runner needs them to be. Unknown keys are another PR's territory (#121);
+# this only checks the values of keys the runner understands.
+WORLD_NUMBERS = ("x", "y", "heading_deg", "line_m")
+WORLD_BOOLS = ("fallen",)
+WORLD_OPTIONAL_BOOLS = ("fell_forward",)
+
+
+def validate_world_overrides(world: Any, where: str, text: str) -> None:
+    """Reject a [world] override whose value has the wrong type, before any episode runs.
+
+    The runner applies overrides with plain ``setattr`` onto the World, so a
+    wrong-typed value is never caught at load: ``line_m = "0.6"`` (a TOML
+    string where a number belongs) crashes the whole eval with ``TypeError``
+    inside ``observe()`` the first time the robot looks at the line,
+    ``heading_deg`` / ``x`` strings crash the same way on the first movement,
+    and ``fell_forward = "false"`` (a truthy string that ``is`` neither
+    ``True`` nor ``False``) silently runs a scene the robot can never stand
+    up from, so the prompt fails as "recovery budget exhausted" with no hint
+    that the config is at fault. A bad value must fail here, naming the
+    prompt and the field, while no episode has run yet.
+    """
+    if not isinstance(world, dict):
+        raise ValueError(f"{where} ({text!r}) world must be a table")
+    for key, value in world.items():
+        if key in WORLD_NUMBERS:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"{where} ({text!r}) world.{key} must be a finite number, got {value!r}")
+        elif key in WORLD_BOOLS:
+            if not isinstance(value, bool):
+                raise ValueError(f"{where} ({text!r}) world.{key} must be true or false, got {value!r}")
+        elif key in WORLD_OPTIONAL_BOOLS:
+            if value is not None and not isinstance(value, bool):
+                raise ValueError(f"{where} ({text!r}) world.{key} must be true or false, got {value!r}")
 
 
 def check(expect: str, ep: Episode, world: World) -> bool:
@@ -93,8 +134,12 @@ class EvalReport:
 
 def run_eval(make_brain: Callable[[], Planner], fall_prob: float = 0.0, seed: int = 0,
              prompts: list[dict[str, Any]] | None = None) -> EvalReport:
+    prompts = prompts or load_prompts()
+    for i, p in enumerate(prompts):
+        if isinstance(p, dict):
+            validate_world_overrides(p.get("world", {}), f"prompt {i}", p.get("text", "?"))
     results = []
-    for i, p in enumerate(prompts or load_prompts()):
+    for i, p in enumerate(prompts):
         overrides = dict(p.get("world", {}))
         world = World.tabletop(line_m=overrides.pop("line_m", 0.0))
         for k, v in overrides.items():
