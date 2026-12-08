@@ -127,10 +127,19 @@ class ElizaBridgeBody(Body):
         box: list[dict[str, Any]] = []
         self._pending[rid] = (done, box)
         try:
-            self.ws.send(json.dumps({
-                "type": "command", "request_id": rid, "timestamp": datetime.now(UTC).isoformat(),
-                "command": command, "payload": payload, "preempt": preempt,
-            }))
+            try:
+                self.ws.send(json.dumps({
+                    "type": "command", "request_id": rid, "timestamp": datetime.now(UTC).isoformat(),
+                    "command": command, "payload": payload, "preempt": preempt,
+                }))
+            except Exception as e:
+                # A dropped socket raises here (e.g. websockets ConnectionClosed),
+                # not BridgeError: without this, act() -- which only catches
+                # BridgeError -- lets the exception kill the episode instead
+                # of returning False, and halt() crashes too. The reader
+                # thread will also notice the drop and set _closed, but the
+                # send can fail first, so convert it at this choke point.
+                raise BridgeError(f"{command}: send to bridge failed: {e}") from e
             if not done.wait(self.timeout) or not box:
                 raise BridgeError(f"{command}: no response from bridge")
             return box[0]
