@@ -3,12 +3,14 @@ import json
 import pytest
 
 from bruhos.brain import IntegrationError, make_planner, parse_plan
+from bruhos.brain.base import Planner
 from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import SkillCall
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,31 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_parse_plan_accepts_single_skill_call():
+    # A brain that emits one skill call without a "plan" wrapper means one step.
+    assert parse_plan({"skill": "wave", "args": {}}) == [SkillCall("wave", {})]
+    assert parse_plan('{"skill": "wave", "args": {}}') == [SkillCall("wave", {})]
+    assert parse_plan({"skill": "walk_toward", "args": {"target": "red_block"}}) == [
+        SkillCall("walk_toward", {"target": "red_block"})]
+    # A "plan" key still wins when both are present.
+    assert parse_plan({"plan": [{"skill": "wave", "args": {}}], "skill": "kick"}) == [
+        SkillCall("wave", {})]
+    # But a dict that is not a skill call is still rejected, not silently accepted.
+    with pytest.raises(ValueError):
+        parse_plan({"foo": 1})
+
+
+def test_single_skill_call_plan_runs_end_to_end():
+    class SingleCallPlanner(Planner):
+        name = "single"
+        version = "test-0.1"
+
+        def plan(self, instruction, obs, catalog):
+            return parse_plan({"skill": "wave", "args": {}})
+
+    body = SimBody()
+    ep = Runtime(body, SingleCallPlanner()).run("Wave.")
+    assert ep.success, ep.end_reason
+    assert "wave" in body.world.events

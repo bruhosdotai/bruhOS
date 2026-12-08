@@ -47,12 +47,17 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 
 def parse_plan(raw: Any) -> list[SkillCall]:
-    """Accept ``{"plan": [...]}``, a list of ``{"skill", "args"}`` objects, or shorthand strings."""
+    """Accept ``{"plan": [...]}``, a bare ``{"skill", "args"}`` object (one-item plan),
+    a list of ``{"skill", "args"}`` objects, or shorthand strings."""
     if isinstance(raw, (bytes, str)):
         text = _FENCE.sub("", raw.decode() if isinstance(raw, bytes) else raw).strip()
         raw = json.loads(text)
     guard_no_joint_actions(raw)
     items = raw.get("plan") if isinstance(raw, dict) else raw
+    if items is None and isinstance(raw, dict) and "skill" in raw:
+        # A brain that emits a single skill call instead of wrapping it in a
+        # plan list still means one step, not a broken plan.
+        items = [raw]
     if not isinstance(items, list):
         raise ValueError(f"plan must be a list, got {type(items).__name__}")
     pos = positional_args()
