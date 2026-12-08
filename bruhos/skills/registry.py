@@ -22,6 +22,7 @@ class Arg:
     required: bool = False
     choices: tuple[Any, ...] | None = None
     default: Any = None
+    minimum: float | None = None   # inclusive lower bound for numeric args; enforced by validate()
     doc: str = ""
 
 
@@ -40,6 +41,7 @@ class SkillSpec:
                 k: {"type": a.type.__name__, "required": a.required,
                     **({"choices": list(a.choices)} if a.choices else {}),
                     **({"default": a.default} if a.default is not None else {}),
+                    **({"minimum": a.minimum} if a.minimum is not None else {}),
                     **({"doc": a.doc} if a.doc else {})}
                 for k, a in self.args.items()
             },
@@ -90,6 +92,15 @@ def validate(call: SkillCall) -> SkillCall:
             raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}") from e
         if isinstance(v, float) and not math.isfinite(v):
             raise SkillError(f"{call.skill}.{k}: must be a finite number, got {v!r}")
+        if a.minimum is not None and v < a.minimum:
+            # The bound the catalog declares (and the LFM schema carries) has
+            # to hold at the execution gate too: a brain that bypasses
+            # constrained decoding must not reach the body with a value the
+            # skill cannot honour -- follow_line(steps=0) used to report OK
+            # "followed 0 steps" without moving, and a negative
+            # stop_distance_m can never be satisfied, so walk_toward burned
+            # its whole step budget on a "walk timeout".
+            raise SkillError(f"{call.skill}.{k}: must be at least {a.minimum}, got {v!r}")
         if a.choices and v not in a.choices:
             raise SkillError(f"{call.skill}.{k}: {v!r} not in {list(a.choices)}")
         out[k] = v
