@@ -102,7 +102,16 @@ class TonyPiBody(Body):
         self._halted.set()
         stop = getattr(self.agc, "stopAction", None) or getattr(self.agc, "stop_action_group", None)
         if stop:
-            stop()
+            try:
+                stop()
+            except Exception:
+                # Best-effort like act() (#365): a hardware failure while
+                # stopping (a serial glitch, an SDK error, ...) must not
+                # escape through Runtime.stop() -- the _halted flag above
+                # already stops motion logically, and cmd_run calls stop()
+                # from its KeyboardInterrupt handler, where a raise turns a
+                # clean Ctrl-C exit into a traceback.
+                pass
         if self.actions.get("stand"):
             threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
 
