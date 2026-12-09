@@ -96,14 +96,29 @@ class SinkDispatcher:
         self.sinks = sinks
         self.receipts: list[tuple[str, str, dict[str, Any] | str]] = []
         self._q: queue.Queue[Episode | None] = queue.Queue()
+        self._closed = False
+        self._lock = threading.Lock()
         self._t = threading.Thread(target=self._run, name="bruhos-sinks", daemon=True)
         self._t.start()
 
     def submit(self, ep: Episode) -> None:
-        self._q.put(ep)
+        # A submission after close() would land behind the close sentinel,
+        # after the worker has already returned: never emitted, and a later
+        # flush() would block on it forever. Drop it instead (loudly).
+        with self._lock:
+            if self._closed:
+                log.warning("dropping submit for %s: dispatcher closed", ep.episode_id)
+                return
+            self._q.put(ep)
 
     def _run(self) -> None:
-        while (ep := self._q.get()) is not None:
+        while True:
+            ep = self._q.get()
+            if ep is None:
+                # The close sentinel is a queued item too: mark it done so
+                # flush() after close() can return instead of timing out.
+                self._q.task_done()
+                return
             for s in self.sinks:
                 try:
                     self.receipts.append((ep.episode_id, s.name, s.emit(ep)))
@@ -118,4 +133,8 @@ class SinkDispatcher:
         return done.wait(timeout)
 
     def close(self) -> None:
-        self._q.put(None)
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+            self._q.put(None)
