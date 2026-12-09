@@ -4,7 +4,7 @@ import time
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
 from bruhos.runtime import Runtime
-from bruhos.schemas import SkillCall
+from bruhos.schemas import Episode, SkillCall
 from bruhos.sim.kinematic import SimBody, World
 from bruhos.trace import Sink, SinkDispatcher
 
@@ -88,6 +88,43 @@ def test_failed_sink_does_not_crash():
     ep = Runtime(SimBody(), RulesPlanner(), d).run("Wave hello.")
     assert d.flush(2)
     assert ep.success and d.receipts[0][2].startswith("error")
+
+
+def _ok_dispatcher():
+    class OkSink(Sink):
+        name = "ok"
+
+        def emit(self, ep):
+            return {"ok": True}
+
+    return SinkDispatcher([OkSink()])
+
+
+def _minimal_episode():
+    return Episode(episode_id="ep-flush", instruction="Wave hello.", brain="rules",
+                   body="sim", started_at=0.0)
+
+
+def test_flush_after_close_returns_true():
+    d = _ok_dispatcher()
+    d.submit(_minimal_episode())
+    d.close()
+    assert d.flush(2)
+    assert len(d.receipts) == 1 and d.receipts[0][2] == {"ok": True}
+
+
+def test_flush_after_close_with_no_work_returns_true():
+    d = _ok_dispatcher()
+    d.close()
+    assert d.flush(2)
+
+
+def test_double_close_does_not_hang_flush():
+    d = _ok_dispatcher()
+    d.submit(_minimal_episode())
+    d.close()
+    d.close()
+    assert d.flush(2)
 
 
 def test_out_of_scope_instruction_has_no_plan():
