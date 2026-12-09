@@ -33,6 +33,11 @@ def test_english_is_default():
     assert SpeechConfig().language == "en"
 
 
+def test_english_locale_tags_are_english():
+    for tag in ("EN", "en-US", "en_GB"):
+        assert SpeechConfig(language=tag).language == "en"
+
+
 def test_chinese_asr_default_is_refused():
     with pytest.raises(ValueError):
         SpeechConfig(language="zh")
