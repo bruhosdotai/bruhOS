@@ -46,4 +46,4 @@ def test_non_string_target_rejected_not_stringified():
     for bad in (None, ["red_block"], {"name": "red_block"}, 123):
         with pytest.raises(SkillError, match="expected str"):
             validate(SkillCall("look_at", {"target": bad}))
-            
+        
