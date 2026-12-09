@@ -102,6 +102,11 @@ class SimBody(Body):
 
     def act(self, primitive: str) -> bool:
         w = self.world
+        handler = getattr(self, f"_p_{primitive}", None)
+        if handler is None:
+            # No such primitive: report "could not run it" like the other
+            # bodies do, instead of raising AttributeError out of the loop.
+            return False
         self.t += STEP_S
         if self._halted.is_set():
             return False
@@ -116,7 +121,7 @@ class SimBody(Body):
                     w.holding.x, w.holding.y = w.x, w.y
                     w.holding = None
                 return True
-        return getattr(self, f"_p_{primitive}")()
+        return handler()
 
     def halt(self) -> None:
         self._halted.set()
