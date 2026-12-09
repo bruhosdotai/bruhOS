@@ -41,9 +41,18 @@ def _imu_for(roll_deg, pitch_deg, fall_deg=55.0):
     az = int(round(math.cos(math.radians(roll_deg)) * math.cos(math.radians(pitch_deg)) * ACCEL_SCALE))
     ax = int(round(-math.sin(math.radians(pitch_deg)) * ACCEL_SCALE))
     _FakeSMBus.words = _words(ax, ay, az)
-    sys.modules.setdefault("smbus2", types.SimpleNamespace(SMBus=_FakeSMBus))
     from bruhos.body.imu import MPU6050
     return MPU6050(fall_deg=fall_deg)
+
+
+@pytest.fixture(autouse=True)
+def _fake_smbus(monkeypatch):
+    # Install the fake unconditionally: sys.modules.setdefault() was a no-op
+    # whenever smbus2 was already imported (installed package, or an earlier
+    # test importing it), in which case MPU6050 talked to the real I2C bus.
+    # monkeypatch restores the previous entry after each test, so the fake
+    # never leaks into later tests.
+    monkeypatch.setitem(sys.modules, "smbus2", types.SimpleNamespace(SMBus=_FakeSMBus))
 
 
 def test_sideways_fall_direction_unknown():
