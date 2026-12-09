@@ -38,6 +38,12 @@ class LocalSink(Sink):
         return {"path": str(self.writer.write(ep))}
 
 
+# Kubo's add reply is a tiny JSON object; cap it like the brain transport caps
+# its response, so a broken or hostile endpoint cannot stream an unbounded
+# body into the robot process's memory from the sink thread.
+MAX_RESPONSE_BYTES = 1 << 20
+
+
 class IpfsSink(Sink):
     """Adds the episode (header + steps) to an IPFS node through the Kubo HTTP API."""
 
@@ -55,7 +61,10 @@ class IpfsSink(Sink):
         req = urllib.request.Request(f"{self.api}/api/v0/add?pin=true&cid-version=1", data=body, method="POST",
                                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            res = json.loads(r.read())
+            data = r.read(MAX_RESPONSE_BYTES + 1)
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise ValueError(f"IPFS response larger than {MAX_RESPONSE_BYTES} bytes")
+        res = json.loads(data)
         return {"cid": res["Hash"]}
 
 
