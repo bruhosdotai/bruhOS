@@ -127,6 +127,17 @@ def test_double_close_does_not_hang_flush():
     assert d.flush(2)
 
 
+def test_submit_after_close_is_dropped_and_flush_returns():
+    d = _ok_dispatcher()
+    d.close()
+    d.submit(_minimal_episode())
+    d.submit(_minimal_episode())
+    assert d.flush(2)
+    assert d.receipts == []
+    # flush() with no timeout must return too, not hang on the dropped item.
+    assert d.flush()
+
+
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
