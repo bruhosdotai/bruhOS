@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -49,7 +50,10 @@ class Observation:
     holding: str | None = None
 
     def find(self, target: str) -> Detection | None:
-        hits = [d for d in self.objects if d.matches(target)]
+        # A detection the detector itself does not believe (confidence 0 or
+        # non-finite) is not a target: never aim or walk at it.
+        hits = [d for d in self.objects
+                if d.matches(target) and math.isfinite(d.confidence) and d.confidence > 0]
         if not hits:
             return None
         return min(hits, key=lambda d: (d.distance_m if d.distance_m is not None else 1e9, abs(d.bearing_deg)))
