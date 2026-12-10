@@ -40,6 +40,12 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # No retreat/turn-away skill exists; "away from X" must not drop
+        # "away" and plan walking toward (or facing) X instead.
+        if re.search(r"\b(?:walk|go|come|approach|move|look|face|turn|get)"
+                     r"\s+(?:(?:slowly|quickly|far|right|straight|back)\s+)?away\s+from\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
