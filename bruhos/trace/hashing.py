@@ -49,6 +49,8 @@ def verify_episode(ep: Episode) -> bool:
     root = ep.trace_root
     try:
         return seal(ep) == root and [s.hash for s in ep.steps] == claimed
+    except (TypeError, ValueError, OverflowError):
+        return False
     finally:
         for s, h in zip(ep.steps, claimed):
             s.hash = h
