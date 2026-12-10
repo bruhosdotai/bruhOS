@@ -200,7 +200,9 @@ class ElizaBridgeBody(Body):
                 if self._halted.is_set() or self._deadman.is_set():
                     ok = False
                     break
-                time.sleep(w["heartbeat_s"])
+                time.sleep(min(w["heartbeat_s"], end - time.monotonic()))
+                if time.monotonic() >= end:
+                    break
                 if not self._send("walk.set", params).get("ok"):
                     ok = False
                     break

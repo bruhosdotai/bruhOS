@@ -143,3 +143,29 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def test_walk_stops_at_configured_duration_not_next_heartbeat(monkeypatch):
+    class FakeTime:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, s):
+            self.now += s
+
+    fake = FakeTime()
+    monkeypatch.setattr("bruhos.body.eliza_bridge.time", fake)
+    body = object.__new__(ElizaBridgeBody)
+    body.walk = {"speed": 2, "height": 0.036, "forward_x": 0.02, "turn_yaw": 5.0,
+                 "forward_s": 0.12, "turn_s": 1.0, "heartbeat_s": 0.05}
+    body._halted = threading.Event()
+    body._deadman = threading.Event()
+    sends = []
+    body._send = lambda command, payload, preempt=False: (
+        sends.append((round(fake.now, 3), command)) or {"ok": True})
+    assert body._walk("forward")
+    assert sends == [(0.0, "walk.set"), (0.0, "walk.command"), (0.05, "walk.set"),
+                     (0.1, "walk.set"), (0.12, "walk.command")]
