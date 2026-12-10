@@ -103,6 +103,28 @@ def test_groot_joint_chunk_is_integration_error():
         parse_plan({"actions": chunk})
 
 
+@pytest.mark.parametrize("frame_provider", [
+    lambda: (_ for _ in ()).throw(OSError("camera stopped delivering frames")),
+    lambda: "jpeg-as-str",
+    lambda: b"",
+])
+def test_groot_frame_provider_failure_plans_without_frame(frame_provider):
+    # The frame is optional context: with no provider the reasoner already
+    # receives None and plans from the observation, so a provider that raises
+    # (camera stopped delivering) or returns non-bytes must degrade to None
+    # instead of killing the plan / breaking the reasoner's bytes|None contract.
+    seen = []
+
+    def reasoner(frame, text, obs):
+        seen.append(frame)
+        return PLAN
+
+    plan = GR00TS2Planner(reasoner=reasoner, frame_provider=frame_provider).plan(
+        "Wave.", SimBody().observe(), [])
+    assert [c.skill for c in plan] == ["detect", "walk_toward", "grab", "walk_toward", "release"]
+    assert seen == [None]
+
+
 def test_groot_stub_without_reasoner():
     with pytest.raises(NotImplementedError):
         GR00TS2Planner().plan("Wave.", SimBody().observe(), [])

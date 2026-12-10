@@ -30,8 +30,20 @@ class GR00TS2Planner(Planner):
         self.reasoner = reasoner
         self.frame_provider = frame_provider
 
+    def _frame(self) -> bytes | None:
+        """Best-effort camera frame. The frame is optional context (the reasoner
+        already receives None when no provider is configured), so a provider that
+        raises (camera stopped delivering) or returns something that is not frame
+        bytes degrades to None instead of killing the plan."""
+        if not self.frame_provider:
+            return None
+        try:
+            frame = self.frame_provider()
+        except Exception:
+            return None
+        return bytes(frame) if isinstance(frame, (bytes, bytearray)) and frame else None
+
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
         if self.reasoner is None:
             raise NotImplementedError("GR00T S2 adapter is a stub in v0.1: pass reasoner=... (see module docstring)")
-        frame = self.frame_provider() if self.frame_provider else None
-        return parse_plan(self.reasoner(frame, instruction, obs.to_dict()))
+        return parse_plan(self.reasoner(self._frame(), instruction, obs.to_dict()))
