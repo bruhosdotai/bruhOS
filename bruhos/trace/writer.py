@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import uuid
 from pathlib import Path
 
 from bruhos.schemas import Episode, Step
@@ -13,12 +15,33 @@ class TraceWriter:
         self.root = Path(root)
 
     def write(self, ep: Episode) -> Path:
+        # Serialize everything before touching disk, then replace each file
+        # atomically (tmp file in the same directory + os.replace). A write
+        # that fails or is interrupted partway -- disk full, process killed,
+        # power cut on the robot -- must not truncate a sealed trace that is
+        # already on disk, and readers (dashboard, verify) must never see a
+        # half-written steps.jsonl or episode.json. The header is replaced
+        # last: it is the marker readers scan for, so a new episode only
+        # becomes visible once its steps are complete.
+        steps = "".join(json.dumps(s.to_dict(), sort_keys=True) + "\n" for s in ep.steps)
+        header = json.dumps(ep.header(), indent=2, sort_keys=True) + "\n"
         d = self.root / ep.episode_id
         d.mkdir(parents=True, exist_ok=True)
-        with (d / "steps.jsonl").open("w") as f:
-            for s in ep.steps:
-                f.write(json.dumps(s.to_dict(), sort_keys=True) + "\n")
-        (d / "episode.json").write_text(json.dumps(ep.header(), indent=2, sort_keys=True) + "\n")
+        tmps: list[tuple[Path, Path]] = []
+        try:
+            for name, text in (("steps.jsonl", steps), ("episode.json", header)):
+                tmp = d / f".{name}.{uuid.uuid4().hex}.tmp"
+                tmps.append((tmp, d / name))
+                with tmp.open("w") as f:
+                    f.write(text)
+                    f.flush()
+                    os.fsync(f.fileno())
+            for tmp, dest in tmps:
+                os.replace(tmp, dest)
+            tmps.clear()
+        finally:
+            for tmp, _ in tmps:
+                tmp.unlink(missing_ok=True)
         return d
 
 

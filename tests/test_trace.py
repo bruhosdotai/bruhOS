@@ -1,3 +1,5 @@
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
@@ -47,3 +49,18 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_failed_rewrite_keeps_the_sealed_trace_on_disk(tmp_path):
+    ep = _episode()
+    d = LocalSink(tmp_path).emit(ep)["path"]
+    assert verify_episode(load_episode(d))
+    # A rewrite that fails partway (unserializable step here; disk-full or a
+    # kill mid-write on the robot are the same shape) must not truncate the
+    # sealed trace that is already on disk.
+    ep.steps[2].outcome = {"bad": {1, 2}}
+    with pytest.raises(TypeError):
+        LocalSink(tmp_path).emit(ep)
+    loaded = load_episode(d)
+    assert verify_episode(loaded) and len(loaded.steps) == len(ep.steps)
+    assert not list(tmp_path.rglob("*.tmp"))
