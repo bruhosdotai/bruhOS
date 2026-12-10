@@ -25,7 +25,12 @@ def _accepts_path(run: Any) -> bool:
         params = inspect.signature(run).parameters.values()
     except (TypeError, ValueError):
         return True
-    return any(p.name == "path" or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
+    # A positional-only `path` cannot take the keyword, so it does not count.
+    return any(
+        p.kind is inspect.Parameter.VAR_KEYWORD
+        or (p.name == "path" and p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY))
+        for p in params
+    )
 
 
 def _load_agc(sdk_path: str | None):

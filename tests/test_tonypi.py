@@ -51,3 +51,30 @@ def test_sdk_with_path_argument_receives_the_configured_path():
 
     assert _body(AGC()).act("forward") is True
     assert calls == [("walk_forward", "/actions")]
+
+
+def test_sdk_with_positional_only_path_is_called_without_the_keyword():
+    calls = []
+
+    class AGC:
+        def runActionGroup(self, group, path=None, /):
+            calls.append(group)
+
+    assert _body(AGC()).act("forward") is True
+    assert calls == ["walk_forward"]
+
+
+def test_sdk_with_keyword_only_or_var_keyword_path_receives_it():
+    calls = []
+
+    class KwOnly:
+        def runActionGroup(self, group, *, path=None):
+            calls.append(("kw", group, path))
+
+    class VarKw:
+        def runActionGroup(self, group, **kwargs):
+            calls.append(("var", group, kwargs.get("path")))
+
+    assert _body(KwOnly()).act("forward") is True
+    assert _body(VarKw()).act("forward") is True
+    assert calls == [("kw", "walk_forward", "/actions"), ("var", "walk_forward", "/actions")]
