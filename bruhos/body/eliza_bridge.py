@@ -59,7 +59,9 @@ class ElizaBridgeBody(Body):
         self.timeout = float(body.get("timeout_s", 5.0))
         self.fall_deg = float(body.get("fall_deg", 55.0))
         self.forward_sign = int(body.get("forward_sign", 1))
-        self.allow_insecure = bool(body.get("allow_insecure", False))
+        self.allow_insecure = body.get("allow_insecure", False)
+        if not isinstance(self.allow_insecure, bool):
+            raise ValueError(f"[body] allow_insecure must be true or false, got {self.allow_insecure!r}")
         walk = cfg.get("walk", {})
         self.walk = {
             "speed": int(walk.get("speed", 2)),
