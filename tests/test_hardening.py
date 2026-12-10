@@ -86,6 +86,22 @@ def test_insecure_opt_in():
     OpenAICompatPlanner(base_url="http://192.168.1.50:8000/v1", api_key="sk-real", allow_insecure=True)
 
 
+@pytest.mark.parametrize("allow_insecure", ["false", "no", "0", 1, [False]])
+def test_quoted_false_allow_insecure_does_not_opt_in(allow_insecure):
+    # A quoted TOML value (allow_insecure = "false") is a truthy string; only a
+    # real True may waive the cleartext check for the API key.
+    with pytest.raises(ValueError, match="cleartext"):
+        OpenAICompatPlanner(base_url="http://192.168.1.50:8000/v1", api_key="sk-secret",
+                            allow_insecure=allow_insecure)
+
+
+def test_eliza_quoted_false_allow_insecure_rejected_at_load():
+    from bruhos.body.eliza_bridge import ElizaBridgeBody
+
+    with pytest.raises(ValueError, match="allow_insecure"):
+        ElizaBridgeBody({"body": {"url": "ws://127.0.0.1:9", "allow_insecure": "false"}})
+
+
 def test_eliza_token_never_sent_over_plain_ws(monkeypatch):
     from bruhos.body.eliza_bridge import TOKEN_ENV, ElizaBridgeBody
 
