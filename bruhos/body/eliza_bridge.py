@@ -76,6 +76,7 @@ class ElizaBridgeBody(Body):
         self._lock = threading.Lock()
         self._pending: dict[str, tuple[threading.Event, list[dict[str, Any]]]] = {}
         self._telemetry: dict[str, Any] = {}
+        self._telemetry_seen = threading.Event()
         self._entities: list[dict[str, Any]] = []
         self._deadman = threading.Event()
         self.frame = 0
@@ -110,6 +111,7 @@ class ElizaBridgeBody(Body):
                     self.hello = data
                 elif event == "telemetry.basic":
                     self._telemetry = data
+                    self._telemetry_seen.set()
                 elif event == "telemetry.perception":
                     self._entities = list(data.get("entities", []))
                 elif event == "safety.deadman_triggered":
@@ -146,6 +148,10 @@ class ElizaBridgeBody(Body):
         return {k: float(v.get("duration_s", 1.0)) for k, v in groups.items() if isinstance(v, dict)}
 
     def observe(self) -> Observation:
+        if not self._telemetry_seen.is_set():
+            # No telemetry.basic yet: the defaults below would invent an
+            # upright IMU for a robot that may already be fallen.
+            raise BridgeError("bridge telemetry not received yet; IMU state unknown")
         self.frame += 1
         tel = self._telemetry
         roll = math.degrees(float(tel.get("imu_roll", 0.0)))
