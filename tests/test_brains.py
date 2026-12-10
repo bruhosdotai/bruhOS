@@ -80,6 +80,29 @@ def test_lfm3_omni_request_shape():
     assert payload["messages"][1]["role"] == "user" and payload["messages"][2]["role"] == "assistant"
 
 
+@pytest.mark.parametrize("planner_cls", [QwenVLPlanner, LFM3OmniPlanner])
+def test_frame_provider_failure_falls_back_to_text_only(planner_cls):
+    # The frame is optional context (the observation JSON is the control signal),
+    # so a camera that stops delivering frames must not kill planning: a provider
+    # returning None already plans text-only, and one raising must do the same.
+    def dead_camera():
+        raise OSError("camera stopped delivering frames")
+
+    cap = []
+    plan = planner_cls(transport=fake_chat(cap), frame_provider=dead_camera).plan(
+        "Wave.", SimBody().observe(), [])
+    assert [c.skill for c in plan] == ["detect", "walk_toward", "grab", "walk_toward", "release"]
+    assert isinstance(cap[0][2]["messages"][-1]["content"], str)
+
+
+@pytest.mark.parametrize("bad_frame", ["jpeg-as-str", 123, {"x": 1}])
+def test_malformed_frame_falls_back_to_text_only(bad_frame):
+    cap = []
+    QwenVLPlanner(transport=fake_chat(cap), frame_provider=lambda: bad_frame).plan(
+        "Wave.", SimBody().observe(), [])
+    assert isinstance(cap[0][2]["messages"][-1]["content"], str)
+
+
 def test_lfm3_omni_schema_only_admits_catalog_skills():
     from bruhos.skills import CATALOG
 

@@ -23,9 +23,21 @@ class QwenVLPlanner(OpenAICompatPlanner):
         super().__init__(base_url=base_url, model=model, api_key=api_key, **kw)
         self.frame_provider = frame_provider
 
+    def _frame(self) -> bytes | None:
+        """Best-effort camera frame. The frame is context, not the control signal,
+        so a provider that raises (camera stopped delivering) or returns something
+        that is not JPEG bytes degrades to text-only planning, like returning None."""
+        if not self.frame_provider:
+            return None
+        try:
+            jpeg = self.frame_provider()
+        except Exception:
+            return None
+        return bytes(jpeg) if isinstance(jpeg, (bytes, bytearray)) and jpeg else None
+
     def user_content(self, instruction: str, obs: Observation) -> Any:
         text = json.dumps({"instruction": instruction, "observation": obs.to_dict()})
-        jpeg = self.frame_provider() if self.frame_provider else None
+        jpeg = self._frame()
         if not jpeg:
             return text
         url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
