@@ -104,7 +104,14 @@ class TonyPiBody(Body):
         if stop:
             stop()
         if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+            # Same lock act() serializes action groups with: the stand pose must not
+            # drive the servos concurrently with a group still unwinding (or with a
+            # second halt's stand). The thread keeps halt() itself non-blocking.
+            def stand() -> None:
+                with self._lock:
+                    self.agc.runActionGroup(self.actions["stand"])
+
+            threading.Thread(target=stand, daemon=True).start()
 
     def resume(self) -> None:
         self._halted.clear()
