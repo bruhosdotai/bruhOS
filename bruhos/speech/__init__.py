@@ -18,6 +18,9 @@ class SpeechConfig:
     allow_non_english: bool = False
 
     def __post_init__(self) -> None:
+        if not isinstance(self.allow_non_english, bool):
+            raise ValueError(f"allow_non_english must be a boolean, got {self.allow_non_english!r} "
+                             "(a quoted TOML value like \"false\" is a truthy string)")
         if self.language != "en" and not self.allow_non_english:
             raise ValueError(f"bruhOS is English-first; language={self.language!r} needs allow_non_english=True")
 
