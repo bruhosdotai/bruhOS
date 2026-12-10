@@ -117,3 +117,31 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("bad", ["false", "no", "0", 1, 0, [False]])
+def test_quoted_false_json_mode_is_rejected_at_load(bad):
+    # [brain] json_mode = "false" is a truthy string: an operator disabling
+    # JSON mode (e.g. a local server that rejects response_format) would
+    # still send {"type": "json_object"} on every request.
+    with pytest.raises(ValueError, match="json_mode"):
+        OpenAICompatPlanner(json_mode=bad, transport=fake_chat([]))
+
+
+@pytest.mark.parametrize("bad", ["false", "no", "0", 1, 0, [False]])
+def test_quoted_false_constrain_is_rejected_at_load(bad):
+    # Same for the LFM schema switch: constrain = "false" would still attach
+    # the json_schema response_format the operator turned off.
+    with pytest.raises(ValueError, match="constrain"):
+        LFM3OmniPlanner(constrain=bad, transport=fake_chat([]))
+
+
+def test_real_bool_brain_switches_still_work():
+    cap = []
+    OpenAICompatPlanner(json_mode=False, transport=fake_chat(cap)).plan(
+        "Wave.", SimBody().observe(), [])
+    assert "response_format" not in cap[0][2]
+    cap = []
+    LFM3OmniPlanner(constrain=True, transport=fake_chat(cap)).plan(
+        "Wave.", SimBody().observe(), [{"skill": "wave", "args": {}}])
+    assert cap[0][2]["response_format"]["type"] == "json_schema"
