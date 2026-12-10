@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 
 def is_loopback(host: str | None) -> bool:
-    host = (host or "").strip("[]").lower()
-    if host in ("localhost", "localhost."):
+    host = (host or "").strip("[]").lower().removesuffix(".")
+    if host == "localhost":
         return True
     try:
         return ipaddress.ip_address(host).is_loopback
