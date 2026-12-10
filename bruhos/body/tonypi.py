@@ -8,6 +8,7 @@ firmware images, so the mapping lives in ``configs/tonypi*.toml`` — check them
 from __future__ import annotations
 
 import importlib
+import inspect
 import sys
 import threading
 import time
@@ -17,6 +18,14 @@ from bruhos.body.base import PRIMITIVES, Body
 from bruhos.schemas import Imu, LineReading, Observation
 
 SDK_MODULES = ("hiwonder.ActionGroupControl", "HiwonderSDK.ActionGroupControl", "ActionGroupControl")
+
+
+def _accepts_path(run: Any) -> bool:
+    try:
+        params = inspect.signature(run).parameters.values()
+    except (TypeError, ValueError):
+        return True
+    return any(p.name == "path" or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
 
 
 def _load_agc(sdk_path: str | None):
@@ -87,16 +96,26 @@ class TonyPiBody(Body):
         if not group:
             return False
         with self._lock:
-            kw = {"path": self.action_path} if self.action_path else {}
-            try:
-                self.agc.runActionGroup(group, **kw)
-            except TypeError:
-                self.agc.runActionGroup(group)
+            self._run_action_group(group)
         if primitive == "grab":
             self.holding = "object"
         elif primitive == "release":
             self.holding = None
         return True
+
+    def _run_action_group(self, group: str) -> None:
+        """Run one action group exactly once.
+
+        Some SDK builds take a ``path`` keyword and some do not. Decide from the
+        signature *before* calling: retrying after a TypeError would run the
+        motion a second time when the error came from inside the SDK, after
+        the group had already started.
+        """
+        run = self.agc.runActionGroup
+        if self.action_path and _accepts_path(run):
+            run(group, path=self.action_path)
+        else:
+            run(group)
 
     def halt(self) -> None:
         self._halted.set()
@@ -104,7 +123,7 @@ class TonyPiBody(Body):
         if stop:
             stop()
         if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+            threading.Thread(target=self._run_action_group, args=(self.actions["stand"],), daemon=True).start()
 
     def resume(self) -> None:
         self._halted.clear()
