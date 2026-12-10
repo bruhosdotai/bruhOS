@@ -56,7 +56,12 @@ class Observation:
                 if d.matches(target) and math.isfinite(d.confidence) and d.confidence > 0]
         if not hits:
             return None
-        return min(hits, key=lambda d: (d.distance_m if d.distance_m is not None else 1e9, abs(d.bearing_deg)))
+        # A non-finite range/bearing is unknown, like a missing distance:
+        # NaN comparisons are always false, so a raw NaN key would make
+        # selection depend on list order instead of the nearest real hit.
+        return min(hits, key=lambda d: (
+            d.distance_m if d.distance_m is not None and math.isfinite(d.distance_m) else 1e9,
+            abs(d.bearing_deg) if math.isfinite(d.bearing_deg) else 1e9))
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
