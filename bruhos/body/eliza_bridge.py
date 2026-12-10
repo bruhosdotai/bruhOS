@@ -146,6 +146,12 @@ class ElizaBridgeBody(Body):
         return {k: float(v.get("duration_s", 1.0)) for k, v in groups.items() if isinstance(v, dict)}
 
     def observe(self) -> Observation:
+        if self._closed.is_set():
+            # The reader thread is gone, so _telemetry/_entities are frozen at
+            # whatever arrived last. Replaying them would certify an upright
+            # robot and objects in view that may no longer exist (and hide a
+            # fall after the disconnect); act() already refuses when closed.
+            raise BridgeError("bridge connection closed; telemetry is stale")
         self.frame += 1
         tel = self._telemetry
         roll = math.degrees(float(tel.get("imu_roll", 0.0)))
