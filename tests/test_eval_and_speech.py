@@ -44,3 +44,23 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("bad", ["false", "no", "0", 1, [False]])
+def test_quoted_false_allow_non_english_does_not_waive_english_first(bad):
+    # A quoted TOML boolean (allow_non_english = "false") is a truthy string:
+    # writing "false" must not opt out of the English-first guard.
+    with pytest.raises(ValueError, match="allow_non_english"):
+        SpeechConfig(language="id", allow_non_english=bad)
+
+
+@pytest.mark.parametrize("section", ["camera", "imu"])
+@pytest.mark.parametrize("bad", ["false", "no", "0", 1])
+def test_quoted_false_tonypi_enabled_is_rejected_before_hardware(section, bad):
+    # [camera] enabled = "false" is a truthy string, so the camera/IMU would
+    # be opened despite the operator explicitly disabling it. Reject the
+    # misconfiguration at load, before the SDK or any device is touched.
+    from bruhos.body.tonypi import TonyPiBody
+
+    with pytest.raises(ValueError, match=rf"\[{section}\] enabled"):
+        TonyPiBody({section: {"enabled": bad}})

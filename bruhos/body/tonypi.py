@@ -35,6 +35,14 @@ class TonyPiBody(Body):
     name = "tonypi"
 
     def __init__(self, cfg: dict[str, Any]):
+        # Validate the enable switches before loading the SDK or opening any
+        # device: a quoted TOML boolean (enabled = "false") is a truthy
+        # string and would open the camera/IMU the operator disabled.
+        for section in ("camera", "imu"):
+            enabled = cfg.get(section, {}).get("enabled", True)
+            if not isinstance(enabled, bool):
+                raise ValueError(f"[{section}] enabled must be a boolean, got {enabled!r} "
+                                 "(a quoted TOML value like \"false\" is a truthy string)")
         body = cfg.get("body", {})
         self.name = body.get("name", "tonypi")
         self.turn_step_deg = float(body.get("turn_step_deg", 15.0))
