@@ -29,7 +29,18 @@ def _load_config(path: str | None) -> dict[str, Any]:
 def _brain(name: str | None, cfg: dict[str, Any]):
     from bruhos.brain import make_planner
 
-    bcfg = dict(cfg.get("brain", {}))
+    raw = cfg.get("brain", {})
+    if not isinstance(raw, dict):
+        # `brain = "rules"` instead of a [brain] table: dict() on a scalar
+        # raised ValueError/TypeError as a traceback, and a list of pairs
+        # was silently accepted. Same clean usage error as the other
+        # config sections.
+        print(
+            f"bruhos: error: [brain] section must be a table, got {raw!r}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    bcfg = dict(raw)
     name = name or bcfg.pop("name", "rules")
     bcfg.pop("name", None)
     return make_planner(name, **bcfg)
