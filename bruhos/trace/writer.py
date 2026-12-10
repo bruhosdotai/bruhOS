@@ -22,12 +22,19 @@ class TraceWriter:
         # already on disk, and readers (dashboard, verify) must never see a
         # half-written steps.jsonl or episode.json. The header is replaced
         # last: it is the marker readers scan for, so a new episode only
-        # becomes visible once its steps are complete.
+        # becomes visible once its steps are complete. On a rewrite of an
+        # already-sealed episode the old pair is first renamed aside --
+        # header first -- so an interruption between the two replaces leaves
+        # no episode.json at all (visibly incomplete, skipped by readers)
+        # instead of new steps under the old header, and a failure that
+        # surfaces as an exception rolls the old pair back into place.
         steps = "".join(json.dumps(s.to_dict(), sort_keys=True) + "\n" for s in ep.steps)
         header = json.dumps(ep.header(), indent=2, sort_keys=True) + "\n"
         d = self.root / ep.episode_id
         d.mkdir(parents=True, exist_ok=True)
         tmps: list[tuple[Path, Path]] = []
+        backups: list[tuple[Path, Path]] = []
+        replaced: list[Path] = []
         try:
             for name, text in (("steps.jsonl", steps), ("episode.json", header)):
                 tmp = d / f".{name}.{uuid.uuid4().hex}.tmp"
@@ -36,12 +43,32 @@ class TraceWriter:
                     f.write(text)
                     f.flush()
                     os.fsync(f.fileno())
+            for name in ("episode.json", "steps.jsonl"):
+                dest = d / name
+                if dest.exists():
+                    bak = d / f".{name}.{uuid.uuid4().hex}.bak"
+                    os.replace(dest, bak)
+                    backups.append((bak, dest))
             for tmp, dest in tmps:
                 os.replace(tmp, dest)
+                replaced.append(dest)
             tmps.clear()
+        except BaseException:
+            backed = {dest for _, dest in backups}
+            for dest in replaced:
+                if dest not in backed:
+                    dest.unlink(missing_ok=True)
+            for bak, dest in backups:
+                try:
+                    os.replace(bak, dest)
+                except OSError:
+                    pass  # leave the backup in place for manual recovery
+            raise
         finally:
             for tmp, _ in tmps:
                 tmp.unlink(missing_ok=True)
+        for bak, _ in backups:
+            bak.unlink(missing_ok=True)
         return d
 
 

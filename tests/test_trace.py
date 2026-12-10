@@ -64,3 +64,31 @@ def test_failed_rewrite_keeps_the_sealed_trace_on_disk(tmp_path):
     loaded = load_episode(d)
     assert verify_episode(loaded) and len(loaded.steps) == len(ep.steps)
     assert not list(tmp_path.rglob("*.tmp"))
+
+
+def test_interrupted_rewrite_never_leaves_new_steps_under_old_header(tmp_path, monkeypatch):
+    import os
+
+    import bruhos.trace.writer as writer
+
+    ep = _episode()
+    d = LocalSink(tmp_path).emit(ep)["path"]
+    old_outcome = dict(ep.steps[2].outcome)
+    # A serializable change, so the rewrite gets past serialization and the
+    # failure lands between the two replaces -- the window where new steps
+    # would otherwise sit under the old sealed header.
+    ep.steps[2].outcome = {**old_outcome, "status": "rewritten"}
+    real_replace = os.replace
+
+    def fail_header_replace(src, dst):
+        if str(dst).endswith("episode.json") and str(src).endswith(".tmp"):
+            raise OSError("simulated kill between replaces")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(writer.os, "replace", fail_header_replace)
+    with pytest.raises(OSError):
+        LocalSink(tmp_path).emit(ep)
+    monkeypatch.undo()
+    loaded = load_episode(d)
+    assert verify_episode(loaded) and loaded.steps[2].outcome == old_outcome
+    assert not list(tmp_path.rglob("*.tmp")) and not list(tmp_path.rglob("*.bak"))
