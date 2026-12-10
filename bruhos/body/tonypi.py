@@ -43,6 +43,8 @@ class TonyPiBody(Body):
         self.action_path = body.get("action_path")
         self._lock = threading.Lock()
         self._halted = threading.Event()
+        self._stand_mu = threading.Lock()
+        self._stand_queued = False
         self.frame = 0
         self.holding: str | None = None
         self._last_seen: dict[str, Any] = {}
@@ -80,6 +82,15 @@ class TonyPiBody(Body):
         return Observation(t=round(time.monotonic(), 3), frame=self.frame, objects=objects,
                            imu=imu, line=line, holding=self.holding)
 
+    def _run_group(self, group: str) -> None:
+        # Caller holds _lock. Some SDK builds need the ActionGroups path, others
+        # reject the kwarg outright.
+        kw = {"path": self.action_path} if self.action_path else {}
+        try:
+            self.agc.runActionGroup(group, **kw)
+        except TypeError:
+            self.agc.runActionGroup(group)
+
     def act(self, primitive: str) -> bool:
         if self._halted.is_set():
             return False
@@ -87,11 +98,7 @@ class TonyPiBody(Body):
         if not group:
             return False
         with self._lock:
-            kw = {"path": self.action_path} if self.action_path else {}
-            try:
-                self.agc.runActionGroup(group, **kw)
-            except TypeError:
-                self.agc.runActionGroup(group)
+            self._run_group(group)
         if primitive == "grab":
             self.holding = "object"
         elif primitive == "release":
@@ -104,7 +111,27 @@ class TonyPiBody(Body):
         if stop:
             stop()
         if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+            # Single-flight: repeated halts coalesce into the one queued stand
+            # instead of stacking stand threads behind a long-running group.
+            with self._stand_mu:
+                if self._stand_queued:
+                    return
+                self._stand_queued = True
+
+            # Same lock act() serializes action groups with: the stand pose must not
+            # drive the servos concurrently with a group still unwinding. The thread
+            # keeps halt() itself non-blocking.
+            def stand() -> None:
+                with self._lock:
+                    with self._stand_mu:
+                        self._stand_queued = False
+                    # Recheck inside the lock: a resume() that landed while this
+                    # stand was queued makes it stale — it must not play after
+                    # the operator has resumed (or win the lock over their act()).
+                    if self._halted.is_set():
+                        self._run_group(self.actions["stand"])
+
+            threading.Thread(target=stand, daemon=True).start()
 
     def resume(self) -> None:
         self._halted.clear()
