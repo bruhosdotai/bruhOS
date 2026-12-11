@@ -35,6 +35,17 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        # An unbounded repetition (continuously/nonstop/repeatedly) has
+        # no end a single run can satisfy; no skill repeats until told
+        # to stop, so plan nothing rather than once-and-success. This
+        # sits before the stop branch because "non-stop" normalizes to
+        # the stop word itself; a leading stop still halts.
+        if has("continuously", "nonstop", "non stop", "repeatedly",
+               "over and over", "again and again") and not re.match(
+            r"^\s*(please )?(stop|halt|freeze)\b", s
+        ):
+            return []
+
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
