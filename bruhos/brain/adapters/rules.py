@@ -35,6 +35,10 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        spoken = re.match(r"\s*(?:please\s+|can you\s+|could you\s+)?(?:say|repeat|quote)\s+([a-z]+)\b", s)
+        if spoken and spoken.group(1) not in {"hi", "hello", "hey"}:
+            return []  # "say stop" mentions a command, it does not issue it; there is no speak skill
+
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
