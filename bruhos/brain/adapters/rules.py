@@ -40,6 +40,15 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # No skill moves the robot backward: follow_line and walk_toward
+        # both drive forward, so "follow the line backwards" must not drop
+        # the direction and certify walking it forward. "Walk back to X"
+        # (returning to a place) has no backward marker and is unchanged;
+        # the stand_up branch above still recovers a backward fall.
+        if has("backward", "backwards", "in reverse") and has(
+                "follow", "walk", "go", "come", "move", "approach", "kick"):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
