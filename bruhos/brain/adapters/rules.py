@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A defining adjective (size/pattern/shade) cannot be expressed
+        # in the colour+noun catalog target: it would be dropped and
+        # Observation.find would resolve the remainder to the nearest
+        # match, so "pick up the small block" grabs the nearest block
+        # whatever its size and reports success. No plan is the honest
+        # answer. (Superlatives like "biggest" are a separate guard;
+        # plain colour+noun targets carry no such adjective.)
+        if re.search(r"\b(?:big|large|small|tiny|huge|striped|spotted|dark|light)"
+                     r"\s+(?:\w+\s+)?(?:block|cube|brick|box|bin|basket|ball)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
