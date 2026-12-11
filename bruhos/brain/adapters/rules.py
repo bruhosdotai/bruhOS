@@ -27,6 +27,26 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_CONDITIONAL = re.compile(
+    r"\b(?:if|unless|in\s+case|provided\s+that|as\s+long\s+as)\b")
+_POLITE_HEDGE = re.compile(
+    r"\bif\s+(?:you\s+(?:can|could|would|please|don'?t\s+mind)|possible)\b")
+
+
+def _is_conditional(instruction: str) -> bool:
+    """A condition the planner cannot evaluate: "wave if the box is
+    empty", "put it in the box unless it is full".
+
+    The planner matches the action branch and drops the condition, so
+    a conditional instruction executed unconditionally and reported
+    success. It cannot test the condition, so a conditional
+    instruction gets no plan. A polite hedge ("if you can",
+    "if possible") is a plain request and is not matched.
+    """
+    text = _POLITE_HEDGE.sub("", instruction.lower())
+    return bool(_CONDITIONAL.search(text))
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +59,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_conditional(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
