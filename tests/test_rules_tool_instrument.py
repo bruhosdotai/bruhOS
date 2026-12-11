@@ -35,6 +35,10 @@ def test_tool_instrument_plans_nothing():
         "Pick up the block with a magnet.",
         "Grab the ball using a net.",
         "Put the red block in the box with a shovel.",
+        "Pick up the red block with my spoon.",
+        "Pick up the block with spoons.",
+        "Kick the ball with their stick.",
+        "Grab the block using her tongs.",
     ):
         assert _plan(text) == [], text
 

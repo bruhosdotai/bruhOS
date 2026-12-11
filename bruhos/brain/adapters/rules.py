@@ -44,9 +44,12 @@ class RulesPlanner(Planner):
         # handed/footed and report success. Plan nothing. (A wrong
         # body part is open #494; the correct body part and a stop
         # above are unchanged.)
-        if re.search(r"\b(?:with|using)\s+(?:a\s+|an\s+|the\s+)?"
-                     r"(?:spoon|tongs|chopsticks|stick|fork|knife|shovel|"
-                     r"net|magnet|hook|rope|string|ladle|scoop)\b", s):
+        if re.search(r"\b(?:with|using)\s+"
+                     r"(?:a\s+|an\s+|the\s+|my\s+|your\s+|his\s+|her\s+|"
+                     r"their\s+|our\s+)?"
+                     r"(?:spoons?|tongs|chopsticks|sticks?|forks?|knives|"
+                     r"knife|shovels?|nets?|magnets?|hooks?|ropes?|"
+                     r"strings?|ladles?|scoops?)\b", s):
             return []
 
         if has("stand up", "get up", "get back up"):
