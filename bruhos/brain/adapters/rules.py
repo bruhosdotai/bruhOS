@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A negative quantifier (neither/none/no + object noun) says
+        # the object set is empty; plan nothing rather than acting
+        # on an object anyway. "no problem" and other non-object
+        # uses of "no" are not matched. A stop above still halts.
+        if re.search(
+            r"\b(?:neither|none of the|no)\s+(?:\w+\s+)?"
+            r"(?:block|cube|brick|ball|box|bin|basket)s?\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
