@@ -44,10 +44,10 @@ class RulesPlanner(Planner):
         # nothing. (A wrong body part is open #494; one correct
         # limb and a stop above are unchanged.)
         if re.search(
-            r"\bkick\b.*\bboth\s+(?:feet|legs)\b"
-            r"|\bboth\s+(?:feet|legs)\b.*\bkick\b"
-            r"|\bwave\b.*\bboth\s+(?:hands|arms)\b"
-            r"|\bboth\s+(?:hands|arms)\b.*\bwave\b",
+            r"\bkick\b.*\bboth\s+(?:your\s+|of\s+your\s+)?(?:feet|legs)\b"
+            r"|\bboth\s+(?:your\s+|of\s+your\s+)?(?:feet|legs)\b.*\bkick\b"
+            r"|\bwave\b.*\bboth\s+(?:your\s+|of\s+your\s+)?(?:hands|arms)\b"
+            r"|\bboth\s+(?:your\s+|of\s+your\s+)?(?:hands|arms)\b.*\bwave\b",
             s,
         ):
             return []

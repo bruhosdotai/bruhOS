@@ -35,6 +35,11 @@ def test_both_limbs_plans_nothing():
         "Wave both hands.",
         "Wave with both arms.",
         "Use both hands to wave.",
+        "Kick the ball with both your feet.",
+        "Kick the ball with both of your feet.",
+        "Wave with both your hands.",
+        "Wave with both of your hands.",
+        "Wave both of your arms.",
     ):
         assert _plan(text) == [], text
 
