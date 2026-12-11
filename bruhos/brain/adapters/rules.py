@@ -40,8 +40,12 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
         # "call/put/hold off" withdraws or postpones the action named after it;
-        # the verb alone ("call", "put", "hold") is not the instruction.
-        if re.search(r"\b(?:call|calls|called|calling|put|puts|putting|hold|holds|held|holding) off\b", s):
+        # the verb alone ("call", "put", "hold") is not the instruction. The
+        # split form names the action between verb and particle ("call the
+        # wave off"), which withdraws it just the same.
+        if re.search(r"\b(?:call|calls|called|calling|put|puts|putting|hold|holds|held|holding) off\b", s) or re.search(
+            r"\bcall(?:s|ed|ing)? (?:the )?(?:wave|kick|grab|it) off\b", s
+        ):
             return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)

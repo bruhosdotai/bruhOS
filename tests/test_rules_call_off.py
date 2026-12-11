@@ -15,6 +15,9 @@ def plan(text):
     "Put off kicking the ball.",
     "Hold off on kicking the ball.",
     "The wave is called off.",
+    "Call the wave off.",
+    "Call the kick off.",
+    "Call it off.",
 ])
 def test_called_off_instruction_plans_nothing(text):
     assert plan(text) == []
