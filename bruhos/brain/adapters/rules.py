@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A purpose clause ("so you can ...", "in order to ...") names
+        # a second action the single-branch plan never performs, so
+        # plan nothing rather than certifying the purpose unmet. A
+        # stop above still halts immediately.
+        if re.search(
+            r"\b(so (that )?you can|in order to "
+            r"(wave|kick|pick|grab|follow|walk))\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
