@@ -5,6 +5,7 @@ import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.eval import load_prompts, run_eval
+from bruhos.schemas import Observation
 from bruhos.speech import SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,3 +45,15 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("text,plan", [
+    ("Drop by the box.", [("walk_toward", {"target": "box"})]),
+    ("Drop by the red block.", [("walk_toward", {"target": "red_block"})]),
+    ("Drop by later.", []),
+    ("Drop the red block.", [("release", {})]),
+    ("Drop it by the box.", [("release", {})]),
+])
+def test_drop_by_is_a_visit_not_a_release(text, plan):
+    obs = Observation(t=0.0, frame=1, holding="red_block")
+    assert [(c.skill, c.args) for c in RulesPlanner().plan(text, obs, [])] == plan
