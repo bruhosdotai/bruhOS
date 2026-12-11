@@ -100,6 +100,7 @@ class Runtime:
             return
 
         replans, i = 0, 0
+        give_up_reason = ""     # set when a replan answers a failure with a lone `stop`
         while i < len(plan):
             call = plan[i]
             if self._stop.is_set() and call.skill != "stop":
@@ -116,8 +117,10 @@ class Runtime:
                     return
                 continue                     # resume the interrupted skill
             if outcome.status is Status.STOPPED:
-                ep.end_reason = "stopped"
-                ep.success = call.skill == "stop" and plan[-1].skill == "stop"
+                # A lone `stop` from a replan is the brain giving up after a failure,
+                # not the instruction completing: halt, but do not certify success.
+                ep.end_reason = give_up_reason or "stopped"
+                ep.success = call.skill == "stop" and plan[-1].skill == "stop" and not give_up_reason
                 return
             if outcome.status is Status.FAILED:
                 if replans >= self.cfg.max_replans:
@@ -129,6 +132,8 @@ class Runtime:
                 if not new:
                     ep.end_reason = ep.end_reason or f"{call.skill} failed: {outcome.detail}"
                     return
+                give_up_reason = (f"{call.skill} failed: {outcome.detail}"
+                                  if len(new) == 1 and new[0].skill == "stop" else "")
                 plan, i = new, 0
                 continue
             i += 1
