@@ -34,9 +34,19 @@ def merkle_root(leaves: list[str]) -> str:
 
 
 def seal(ep: Episode) -> str:
-    """Fill step hashes and the episode trace_root. Returns trace_root."""
+    """Fill step hashes and the episode trace_root. Returns trace_root.
+
+    The seed commits to every episode field ChainSink anchors (episode_id,
+    skillpack_hash, brain_version, success), so mutating any of them after
+    sealing fails verification instead of anchoring a false attestation.
+    Migration: brain_version and success joined the seed in this change, so
+    episodes sealed before it no longer verify under this code and their
+    trace_roots are not comparable across the change; check old traces with
+    the older code, or re-seal only when the stored header is trusted.
+    """
     prev = sha256_hex(canonical({"episode_id": ep.episode_id, "instruction": ep.instruction,
-                                 "skillpack_hash": ep.skillpack_hash}))
+                                 "skillpack_hash": ep.skillpack_hash,
+                                 "brain_version": ep.brain_version, "success": ep.success}))
     for s in ep.steps:
         s.hash = step_hash(s, prev)
         prev = s.hash

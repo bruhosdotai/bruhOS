@@ -65,3 +65,15 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_chain_sink_refuses_success_or_brain_version_mutated_after_sealing():
+    # success and brain_version are anchored on-chain, so the seal must
+    # commit to them: mutating either after sealing must not anchor.
+    for mutate in (lambda ep: setattr(ep, "success", not ep.success),
+                   lambda ep: setattr(ep, "brain_version", ep.brain_version + "-tampered")):
+        ep = _episode()
+        mutate(ep)
+        assert not verify_episode(ep)
+        with pytest.raises(ValueError, match="does not verify"):
+            ChainSink.anchor_payload(ep)

@@ -74,8 +74,9 @@ class ChainSink(Sink):
     @staticmethod
     def anchor_payload(ep: Episode) -> dict[str, Any]:
         # Anchoring is an attestation, and it cannot be taken back: never
-        # anchor a root that does not verify against the steps it claims to
-        # commit to (an episode modified after sealing, or never sealed).
+        # anchor a root that does not verify against the steps and anchored
+        # header fields (success, brain_version, ...) it claims to commit
+        # to (an episode modified after sealing, or never sealed).
         try:
             verified = verify_episode(ep)
         except (AttributeError, OverflowError, RecursionError, TypeError, ValueError) as e:
