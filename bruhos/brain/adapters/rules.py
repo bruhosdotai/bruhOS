@@ -40,6 +40,14 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An ordered "first ... second ..." sequence asks for two
+        # steps; a single branch would plan only one half and report
+        # success with the other dropped, so plan nothing. A lone
+        # "first" or "second" is a plain instruction. A stop above
+        # still halts immediately.
+        if has("first", "firstly") and has("second", "secondly"):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
