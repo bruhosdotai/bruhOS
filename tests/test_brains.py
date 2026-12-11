@@ -87,6 +87,10 @@ def test_lfm3_omni_schema_only_admits_catalog_skills():
     assert sorted(c["properties"]["skill"]["const"] for c in calls) == sorted(s["skill"] for s in CATALOG)
     kick = next(c for c in calls if c["properties"]["skill"]["const"] == "kick")["properties"]["args"]
     assert kick["properties"]["foot"]["enum"] == ["left", "right"] and kick["additionalProperties"] is False
+    # String args are never meaningful empty, so the constrained decoder
+    # must not be able to generate e.g. walk_toward(target="").
+    walk = next(c for c in calls if c["properties"]["skill"]["const"] == "walk_toward")["properties"]["args"]
+    assert walk["properties"]["target"] == {"type": "string", "minLength": 1}
 
 
 def test_lfm3_omni_unconstrained_falls_back_to_json_object():
