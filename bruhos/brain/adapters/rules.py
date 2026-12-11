@@ -27,6 +27,37 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+def _named_targets(s: str) -> set[str]:
+    """Distinct color+noun targets named in the instruction.
+
+    Covers both "the red block and the blue block" and the shared-noun
+    "the red and blue blocks".
+    """
+    colors = "|".join(sorted(COLORS))
+    nouns = "|".join(sorted(NOUNS))
+    targets = {f"{c}_{NOUNS[n]}" for c, n in
+               re.findall(rf"\b({colors})\s+({nouns})s?\b", s)}
+    targets |= {f"{c}_{NOUNS[n]}" for c, n in
+                re.findall(rf"\b({colors})\s+and\s+(?:the\s+)?"
+                           rf"(?:{colors})\s+({nouns})s?\b", s)}
+    return targets
+
+
+def _names_two_objects(s: str) -> bool:
+    """Two distinct named targets: "pick up the red block and the
+    blue block".
+
+    The planner resolves a single target, so the second object was
+    silently dropped and the episode reported success with only the
+    first handled. One grab cannot hold two objects and the planner
+    cannot sequence two deliveries, so no plan is the honest answer.
+    There is no second verb here, which is what separates this from a
+    compound two-action instruction. A delivery destination ("in the
+    box") carries no color and is not a second target.
+    """
+    return len(_named_targets(s)) >= 2
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +70,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _names_two_objects(s):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
