@@ -1,3 +1,5 @@
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
@@ -36,6 +38,22 @@ def test_chain_payload_has_hashes_not_video():
     assert p["trace_root"] == "0x" + ep.trace_root
     assert p["skillpack_hash"].startswith("sha256:")
     assert set(p) == {"episode_id", "trace_root", "skillpack_hash", "brain_version", "success", "n_steps"}
+
+
+def test_chain_sink_refuses_an_episode_modified_after_sealing():
+    # Anchoring attests to trace_root on-chain, so a root that no longer
+    # verifies against the steps (or was never sealed) must not be anchored.
+    ep = _episode()
+    ep.steps[2].outcome["status"] = "failed"
+    assert not verify_episode(ep)
+    calls = []
+    with pytest.raises(ValueError, match="does not verify"):
+        ChainSink(submit=calls.append).emit(ep)
+    assert calls == []
+    ep = _episode()
+    ep.trace_root = ""
+    with pytest.raises(ValueError, match="does not verify"):
+        ChainSink.anchor_payload(ep)
 
 
 def test_lerobot_frames_match_features():

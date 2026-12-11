@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 from bruhos.schemas import Episode
 
-from .hashing import canonical
+from .hashing import canonical, verify_episode
 from .writer import TraceWriter
 
 log = logging.getLogger(__name__)
@@ -73,6 +73,17 @@ class ChainSink(Sink):
 
     @staticmethod
     def anchor_payload(ep: Episode) -> dict[str, Any]:
+        # Anchoring is an attestation, and it cannot be taken back: never
+        # anchor a root that does not verify against the steps it claims to
+        # commit to (an episode modified after sealing, or never sealed).
+        try:
+            verified = verify_episode(ep)
+        except (AttributeError, OverflowError, RecursionError, TypeError, ValueError) as e:
+            raise ValueError("cannot anchor an episode whose trace_root does not verify "
+                             "against its steps") from e
+        if not verified:
+            raise ValueError("cannot anchor an episode whose trace_root does not verify "
+                             "against its steps (seal it first and do not modify it afterwards)")
         return {
             "episode_id": ep.episode_id,
             "trace_root": "0x" + ep.trace_root,
