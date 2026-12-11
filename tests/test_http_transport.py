@@ -113,3 +113,40 @@ def test_planner_with_default_transport_does_not_leak(servers):
     with pytest.raises(urllib.error.HTTPError):
         planner.plan("Wave.", SimBody().observe(), [])
     assert other.requests == []
+
+
+def test_slow_drip_body_cannot_outlive_the_timeout():
+    """Each gap is under the timeout, so a per-recv socket timeout never
+    trips; the whole body read must still end by the deadline."""
+    import time
+
+    class Drip(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            self.rfile.read(n)
+            body = b"x" * 40
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            try:
+                for i in range(len(body)):
+                    self.wfile.write(body[i:i + 1])
+                    self.wfile.flush()
+                    time.sleep(0.05)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Drip)
+    threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True).start()
+    try:
+        t0 = time.monotonic()
+        with pytest.raises(TimeoutError):
+            http_post(f"http://127.0.0.1:{httpd.server_address[1]}/v1/chat/completions",
+                      {"Content-Type": "application/json"}, b"{}", 0.3)
+        assert time.monotonic() - t0 < 1.5
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

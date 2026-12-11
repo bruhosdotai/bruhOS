@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable
@@ -44,11 +46,29 @@ PLACEHOLDER_KEYS = ("", "EMPTY")
 
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    # The socket timeout alone is per-recv: a server dripping one byte at a
+    # time, each gap under the timeout, holds the planner (and the control
+    # loop waiting on it) far past the configured timeout. Bound the whole
+    # body read by one deadline instead.
+    deadline = time.monotonic() + timeout if timeout is not None and math.isfinite(timeout) else None
     with _opener.open(req, timeout=timeout) as r:
-        data = r.read(MAX_RESPONSE_BYTES + 1)
-    if len(data) > MAX_RESPONSE_BYTES:
-        raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
-    return data
+        chunks, total = [], 0
+        while True:
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"brain response not complete within {timeout} seconds")
+                sock = getattr(getattr(r.fp, "raw", None), "_sock", None)
+                if sock is not None:
+                    sock.settimeout(remaining)
+            chunk = r.read1(min(65536, MAX_RESPONSE_BYTES + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > MAX_RESPONSE_BYTES:
+                raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
+    return b"".join(chunks)
 
 
 class OpenAICompatPlanner(Planner):
