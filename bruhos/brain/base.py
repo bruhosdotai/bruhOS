@@ -48,12 +48,18 @@ _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 def parse_plan(raw: Any) -> list[SkillCall]:
     """Accept ``{"plan": [...]}``, a list of ``{"skill", "args"}`` objects, or shorthand strings."""
-    if isinstance(raw, (bytes, str)):
-        text = _FENCE.sub("", raw.decode() if isinstance(raw, bytes) else raw).strip()
-        raw = json.loads(text)
-    guard_no_joint_actions(raw)
-    items = raw.get("plan") if isinstance(raw, dict) else raw
-    if not isinstance(items, list):
-        raise ValueError(f"plan must be a list, got {type(items).__name__}")
-    pos = positional_args()
-    return [parse_call(i, pos) if isinstance(i, str) else SkillCall.from_dict(i) for i in items]
+    try:
+        if isinstance(raw, (bytes, str)):
+            text = _FENCE.sub("", raw.decode() if isinstance(raw, bytes) else raw).strip()
+            raw = json.loads(text)
+        guard_no_joint_actions(raw)
+        items = raw.get("plan") if isinstance(raw, dict) else raw
+        if not isinstance(items, list):
+            raise ValueError(f"plan must be a list, got {type(items).__name__}")
+        pos = positional_args()
+        return [parse_call(i, pos) if isinstance(i, str) else SkillCall.from_dict(i) for i in items]
+    except RecursionError as e:
+        # Brain output is untrusted: deeply nested JSON (or a nested list from a
+        # reasoner) must be a rejected plan, not a RecursionError the runtime
+        # logs as a brain failure with a thousand-frame traceback.
+        raise ValueError("plan is nested too deeply") from e
