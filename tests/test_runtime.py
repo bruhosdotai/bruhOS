@@ -90,6 +90,26 @@ def test_failed_sink_does_not_crash():
     assert ep.success and d.receipts[0][2].startswith("error")
 
 
+def test_stop_instruction_while_fallen_does_not_stand_up_first():
+    world = World.tabletop()
+    world.fallen, world.fell_forward = True, True
+    body = SimBody(world)
+    ep = Runtime(body, RulesPlanner()).run("Stop.")
+    assert ep.success and ep.end_reason == "stopped"
+    assert world.fallen and "stood_up" not in world.events
+    assert ep.recoveries == 0
+    assert [(s.kind, s.call["skill"]) for s in ep.steps] == [("stop", "stop")]
+
+
+def test_actionable_instruction_while_fallen_still_recovers_first():
+    world = World.tabletop()
+    world.fallen, world.fell_forward = True, True
+    body = SimBody(world)
+    ep = Runtime(body, RulesPlanner()).run("Wave hello.")
+    assert ep.success and ep.end_reason == "completed"
+    assert world.events == ["stood_up", "wave"]
+
+
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
