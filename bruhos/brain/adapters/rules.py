@@ -37,6 +37,20 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # Reported speech reports an instruction, it does not give
+        # one: "she said wave" / "he told me to wave" must not make
+        # the robot act now. "As I said, ..." reiterates the speaker's
+        # own instruction and stays; a stop above still halts.
+        if re.search(
+            r"\b(said|says|told (me|us|him|her|them)"
+            r"|tells (me|us|him|her|them)|asked (me|us|him|her|them)"
+            r"|asks (me|us|him|her|them)"
+            r"|(is|are) (telling|asking) (me|us|him|her|them) to"
+            r"|wants (me|us|him|her|them) to)\b",
+            s,
+        ) and not re.search(r"\bi said\b", s):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
