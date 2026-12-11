@@ -45,6 +45,13 @@ class WhisperASR(ASR):
         return " ".join(s.text.strip() for s in segments).strip()
 
 
+def _speakable(text: str) -> str:
+    # Planner/ASR JSON can carry lone surrogates ("\ud800" via json.loads), which strict
+    # UTF-8 cannot encode. Drop the unpronounceable character to "?" instead of raising
+    # and losing the whole sentence.
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 class EspeakTTS(TTS):
     def __init__(self, cfg: SpeechConfig | None = None):
         self.cfg = cfg or SpeechConfig()
@@ -54,9 +61,9 @@ class EspeakTTS(TTS):
 
     def say(self, text: str) -> None:
         # Text goes in on stdin: as an argument, text starting with "-" is parsed as an option (e.g. -w <file>).
-        subprocess.run([self.bin, "-v", self.cfg.tts_voice, "--stdin"], input=text.encode(), check=False)
+        subprocess.run([self.bin, "-v", self.cfg.tts_voice, "--stdin"], input=_speakable(text).encode(), check=False)
 
 
 class PrintTTS(TTS):
     def say(self, text: str) -> None:
-        print(f"[bruh] {text}")
+        print(f"[bruh] {_speakable(text)}")
