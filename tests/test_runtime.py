@@ -90,6 +90,39 @@ def test_failed_sink_does_not_crash():
     assert ep.success and d.receipts[0][2].startswith("error")
 
 
+def test_replan_that_only_stops_does_not_certify_success():
+    class GiveUpPlanner(Planner):
+        name = "give-up"
+
+        def plan(self, instruction, obs, catalog):
+            return [SkillCall("detect", {"target": "red_block"})]
+
+        def replan(self, instruction, obs, catalog, history):
+            return [SkillCall("stop")]
+
+    body = SimBody(World(objects=[]))          # detect scans, finds nothing, fails
+    ep = Runtime(body, GiveUpPlanner()).run("Find the red block.")
+    assert not ep.success
+    assert "detect failed" in ep.end_reason
+    assert [(s.call["skill"], s.outcome["status"]) for s in ep.steps] == [
+        ("detect", "failed"), ("stop", "stopped")]
+
+
+def test_replan_that_completes_still_certifies_success():
+    class RetryPlanner(Planner):
+        name = "retry"
+
+        def plan(self, instruction, obs, catalog):
+            return [SkillCall("detect", {"target": "red_block"})]
+
+        def replan(self, instruction, obs, catalog, history):
+            return [SkillCall("wave")]
+
+    body = SimBody(World(objects=[]))
+    ep = Runtime(body, RetryPlanner()).run("Find the red block.")
+    assert ep.success and ep.end_reason == "completed"
+
+
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
