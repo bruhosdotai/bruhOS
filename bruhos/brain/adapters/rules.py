@@ -42,7 +42,10 @@ class RulesPlanner(Planner):
         # the robot act now. "As I said, ..." reiterates the speaker's
         # own instruction and stays; a stop above still halts.
         if re.search(
-            r"\b(said|told (me|us|him|her|them)|asked (me|us|him|her|them)"
+            r"\b(said|says|told (me|us|him|her|them)"
+            r"|tells (me|us|him|her|them)|asked (me|us|him|her|them)"
+            r"|asks (me|us|him|her|them)"
+            r"|(is|are) (telling|asking) (me|us|him|her|them) to"
             r"|wants (me|us|him|her|them) to)\b",
             s,
         ) and not re.search(r"\bi said\b", s):

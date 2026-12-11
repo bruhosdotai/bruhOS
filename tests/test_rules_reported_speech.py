@@ -36,6 +36,10 @@ def test_reported_speech_plans_nothing():
         "She asked me to wave.",
         "He wants me to kick the ball.",
         "My teacher told me to wave.",
+        "She says wave.",
+        "He tells me to wave.",
+        "She asks me to kick the ball.",
+        "He is telling me to wave.",
     ):
         assert _plan(text) == [], text
 
