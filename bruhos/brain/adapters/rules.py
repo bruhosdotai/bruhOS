@@ -46,9 +46,9 @@ class RulesPlanner(Planner):
         if re.search(
             r"\b(?:wave|kick|drop|greet|follow|stand up)\b[^?]*"
             r"\bno\s+(?:more|longer)\b(?!\s+than\b)"
-            r"|^\s*no\s+longer\s+(?:wave|kick|drop|greet|follow)\b"
+            r"|^\s*no\s+longer\s+(?:wave|kick|drop|greet|follow|stand up)\b"
             r"|\bno\s+more\s+(?:waving|kicking|dropping|greeting|"
-            r"following)\b",
+            r"following|standing up)\b",
             s,
         ):
             return [_c("stop")]

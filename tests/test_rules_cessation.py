@@ -37,6 +37,9 @@ def test_cessation_plans_a_stop():
         "Kick the ball no longer.",
         "Drop it no more.",
         "Follow the line no more.",
+        "No longer stand up.",
+        "No more standing up.",
+        "Stand up no more.",
     ):
         assert [c.skill for c in _plan(text)] == ["stop"], text
 
@@ -53,4 +56,5 @@ def test_plain_instruction_and_stop_unchanged():
     assert [c.skill for c in _plan("Wave hello.")] == ["wave"]
     assert [c.skill for c in _plan("Kick the ball.")] == ["walk_toward", "kick"]
     assert [c.skill for c in _plan("Stop waving.")] == ["stop"]
+    assert [c.skill for c in _plan("Stand up.")] == ["stand_up"]
     assert [c.skill for c in _plan("Stop.")] == ["stop"]
