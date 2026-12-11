@@ -128,5 +128,8 @@ def test_rules_does_not_execute_a_command_it_is_only_asked_to_say():
         assert planner.plan(text, obs, []) == [], text
     # Greetings are still greeted, and a quoted target is still a target.
     assert [c.skill for c in planner.plan("Say hi to me.", obs, [])] == ["wave"]
+    assert [c.skill for c in planner.plan("Say hey there.", obs, [])] == ["wave"]
     assert [c.skill for c in planner.plan("Stop.", obs, [])] == ["stop"]
-    assert [c.skill for c in planner.plan('Put the "red block" in the box.', obs, [])] == PLAN
+    # .skill is the plain name; PLAN (with args in parens) is the mock-planner fixture.
+    assert [c.skill for c in planner.plan('Put the "red block" in the box.', obs, [])] == [
+        "detect", "walk_toward", "grab", "walk_toward", "release"]
