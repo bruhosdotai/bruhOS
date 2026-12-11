@@ -40,6 +40,28 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A color followed by a noun the planner does not know ("the
+        # red cup") would keep only the color and target the nearest
+        # object of that color -- a block the instruction never
+        # named. In a target-taking instruction, plan nothing. A
+        # known noun, the elliptical "red one", and a wave at a
+        # colored object are not matched. A stop above still halts.
+        colored = re.search(
+            r"\b(?:" + "|".join(sorted(COLORS)) + r")\s+([a-z]+)\b", s
+        )
+        if (
+            colored
+            and colored.group(1)
+            not in NOUNS.keys() | {"one", "and", "or", "then", "is", "in", "on", "to", "at"}
+            and has(
+                "pick up", "grab", "take", "get", "hold", "walk", "go",
+                "come", "approach", "move", "look", "face", "turn",
+                "find", "locate", "search", "detect", "see", "kick",
+                "put", "place", "drop", "bring", "carry", "throw",
+            )
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
