@@ -93,3 +93,21 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_replan_history_cannot_rewrite_the_recorded_step():
+    class RewritingPlanner(Planner):
+        name = "rewriting"
+
+        def plan(self, instruction, obs, catalog):
+            return [SkillCall("grab")]
+
+        def replan(self, instruction, obs, catalog, history):
+            history[0]["call"]["skill"] = "wave"
+            history[0]["outcome"]["status"] = "ok"
+            return [SkillCall("wave")]
+
+    ep = Runtime(SimBody(), RewritingPlanner()).run("Grab something.")
+    assert ep.success, ep.end_reason
+    assert ep.steps[0].call["skill"] == "grab"
+    assert ep.steps[0].outcome["status"] == "failed"

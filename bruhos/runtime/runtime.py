@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 import threading
 import time
@@ -124,7 +125,10 @@ class Runtime:
                     ep.end_reason = f"{call.skill} failed: {outcome.detail}"
                     return
                 replans += 1
-                history = [{"call": s.call, "outcome": s.outcome} for s in ep.steps if s.kind != "rejected"]
+                # The brain gets copies: history references would let a replan
+                # rewrite the recorded call/outcome before the episode is sealed.
+                history = [{"call": copy.deepcopy(s.call), "outcome": copy.deepcopy(s.outcome)}
+                           for s in ep.steps if s.kind != "rejected"]
                 new = self._plan(ep, after, history)
                 if not new:
                     ep.end_reason = ep.end_reason or f"{call.skill} failed: {outcome.detail}"
