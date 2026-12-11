@@ -44,7 +44,7 @@ class RulesPlanner(Planner):
         # so do not drop the preposition and walk_toward(X) -- approaching and
         # stopping at the obstacle. A pickup stated first still plans as before.
         bypass = re.search(
-            r"\b(?:walk|go|come|move)(?:\s+(?:slowly|quickly))?\s+(?:around|past)\s+"
+            r"\b(?:walk|go|come|move)(?:\s+(?:slowly|quickly|straight|right))?\s+(?:around|past)\s+"
             r"(?:the\s+|a\s+|an\s+)?(?:(?:side|back|front)\s+of\s+(?:the\s+)?)?"
             r"(?:(?:" + "|".join(sorted(COLORS)) + r")\s+)?"
             r"(?:" + "|".join(sorted(NOUNS)) + r")\b", s)

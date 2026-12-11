@@ -24,6 +24,8 @@ def _skills(instruction: str) -> list[tuple[str, dict]]:
     "Go around the side of the box.",
     "Move past the red block to the box.",
     "Go around the box and pick up the red block.",
+    "Go straight past the box.",
+    "Walk right past the box.",
 ])
 def test_around_or_past_an_object_is_not_planned_as_walking_toward_it(instruction):
     assert _skills(instruction) == []
