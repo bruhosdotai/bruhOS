@@ -37,6 +37,20 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A how/why explanation question asks about the action; no skill
+        # answers it, so it must not perform the action it names. It runs
+        # before the stand_up branch ("how do you stand up?" is a
+        # question, not an order to get up); a stop above still halts.
+        # A polite request ("can you wave") is an instruction and stays.
+        if re.search(
+            r"^\s*(please )?(how|why) (do|did|does|would|are|is|can|could) you\b"
+            r"|^\s*(please )?(show me|explain|tell me) how to\b"
+            r"|^\s*do you know how to\b"
+            r"|^\s*what does \w+ mean\b",
+            s,
+        ):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
