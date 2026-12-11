@@ -40,6 +40,16 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A universal quantifier over objects ("every/each/all ...
+        # block/ball") asks for every matching object; the planner
+        # resolves one target, so plan nothing rather than certifying
+        # one object as all of them. A stop above still halts.
+        if re.search(
+            r"\b(every|each|all)\b.*\b(blocks?|balls?|cubes?|bricks?)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
