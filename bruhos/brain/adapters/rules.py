@@ -40,6 +40,20 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An another/other/different/remaining target excludes the
+        # object already in play; the word would be dropped and
+        # find() would resolve the noun to the nearest match, the
+        # very object excluded. The planner has no discourse state
+        # and the catalog cannot express exclusion, so plan nothing.
+        # ("any block" is not matched: nearest satisfies it.) A stop
+        # above still halts immediately.
+        if re.search(
+            r"\b(another|other|different|remaining)\s+(?:\w+\s+)?"
+            r"(block|cube|brick|ball|box|bin|basket|one)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
