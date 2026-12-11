@@ -35,6 +35,16 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        # A stop word inside an unless-clause ("wave unless I say
+        # stop") names the condition that ends the action; matching
+        # it here halted instead of acting at all. No skill takes a
+        # termination condition, so plan nothing. A leading stop
+        # ("stop unless I say go") is a halt now and is not matched.
+        if re.search(r"\bunless\b.*\b(stop|halt|freeze)\b", s) and not re.search(
+            r"^\s*(please )?(stop|halt|freeze)\b", s
+        ):
+            return []
+
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
