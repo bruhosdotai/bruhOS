@@ -62,6 +62,23 @@ class RulesPlanner(Planner):
         if has("drop", "release", "let go", "open your hand"):
             return [_c("release")]
 
+        # A target defined by a spatial relation ("the block behind the
+        # box", "next to the red ball", "on the left") cannot be expressed:
+        # the catalog target is a bare name and find() resolves it to the
+        # nearest match, which is a different object whenever the nearest
+        # one is not the one the relation picks out. No plan is honest.
+        # Relations to the robot itself ("in front of you", "behind you")
+        # stay planned -- scanning reaches those.
+        if re.search(
+            r"\b(behind|beside|next to|in front of|under|underneath|above|below)"
+            r"\s+(?!you\b|me\b)"
+            r"|\bbetween\b|\bon top of\b"
+            r"|\bon the (left|right)\b|\bin the (middle|center|centre)\b"
+            r"|\b(closest|nearest) to (the|a|an)\b",
+            s,
+        ):
+            return []
+
         obj = _target(s)
         if has("pick up", "grab", "take", "get", "hold") and obj:
             return [_c("walk_toward", target=obj), _c("grab")]
