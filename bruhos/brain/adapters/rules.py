@@ -37,6 +37,13 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # Addressed to someone/everyone, not to this robot: an indefinite or
+        # group addressee is not an instruction for bruhOS to execute itself.
+        if re.match(r" (?:someone|somebody|anyone|anybody|everyone|everybody|all of you) "
+                    r"(?:should |needs to |need to |please )?"
+                    r"(?:wave|kick|pick|grab|put|place|drop|bring|move|carry|throw|follow|"
+                    r"release|look|face|turn|find|walk|go|come|approach|stand|say|greet|hello|hi)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
