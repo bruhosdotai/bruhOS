@@ -40,7 +40,8 @@ class RulesPlanner(Planner):
         # wave was big" states a fact. Neutralise the compounds so a
         # real instruction around one ("pick up the red block near the
         # stop sign") still plans; plan nothing for the statement.
-        s = re.sub(r"\bstop sign\b|\bstand ?up comedy\b|\bdrop of\b", " ", s)
+        s = re.sub(r"\bstop sign\b|\bstand ?up comedy\b|\bdrop of\b"
+                   r"|\bdrop zone\b|\bwave pool\b|\bkick drum\b", " ", s)
         if re.search(
             r"\b(the|a|that) (wave|kick|drop|stop|halt) (was|is|crashed|fell)\b"
             r"|\b(that|this) is a (wave|kick|drop)\b",

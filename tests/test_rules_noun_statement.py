@@ -39,6 +39,9 @@ def test_noun_statement_plans_nothing():
         "A wave crashed.",
         "That is a wave.",
         "The kick was strong.",
+        "The drop zone is over there.",
+        "The wave pool is big.",
+        "The kick drum is loud.",
     ):
         assert _plan(text) == [], text
 
