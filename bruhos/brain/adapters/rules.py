@@ -40,6 +40,18 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # "Around/past X" asks to bypass X; the whitelist has no bypass skill,
+        # so do not drop the preposition and walk_toward(X) -- approaching and
+        # stopping at the obstacle. A pickup stated first still plans as before.
+        bypass = re.search(
+            r"\b(?:walk|go|come|move)(?:\s+(?:slowly|quickly))?\s+(?:around|past)\s+"
+            r"(?:the\s+|a\s+|an\s+)?(?:(?:side|back|front)\s+of\s+(?:the\s+)?)?"
+            r"(?:(?:" + "|".join(sorted(COLORS)) + r")\s+)?"
+            r"(?:" + "|".join(sorted(NOUNS)) + r")\b", s)
+        grab_first = re.search(r"\b(?:pick up|grab|take|hold)\b", s)
+        if bypass and not (grab_first and grab_first.start() < bypass.start()):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
