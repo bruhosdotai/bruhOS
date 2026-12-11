@@ -37,6 +37,26 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A generic/habitual statement ("robots wave hello", "people
+        # wave to greet each other", "he is waving") describes what
+        # others generally do; it instructs nobody, so plan nothing
+        # rather than perform it and certify success. (An instruction
+        # addressed to someone/everyone is open #505; a direct
+        # imperative and a stop above are unchanged.)
+        if re.search(
+            r"^\s*(?:(?:robots|people|humans|children|kids|adults)"
+            r"(?:\s+(?:usually|often|always|sometimes|generally))?"
+            r"\s+(?:wave|kick|drop|greet|stand|follow)\b"
+            r"|(?:a|the)\s+robot\s+(?:waves|kicks|drops|greets|stands|follows)\b"
+            r"|(?:he|she)\s+(?:waves|kicks|drops|greets|follows"
+            r"|is\s+(?:waving|kicking|dropping|greeting|following))\b"
+            r"|they\s+(?:wave|kick|drop|greet|follow"
+            r"|are\s+(?:waving|kicking|dropping|greeting|following))\b"
+            r"|you\s+(?:always|usually|often|sometimes)"
+            r"\s+(?:wave|kick|drop|greet|follow)\b)",
+            s,
+        ):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
