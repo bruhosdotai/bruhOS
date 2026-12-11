@@ -28,7 +28,12 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
             return None, obs
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested"), obs
-        ctx.body.act("turn_left")
+        if not ctx.body.act("turn_left"):
+            # The body could not turn (halted, no action group, dropped
+            # bridge): scanning on would report a target that exists as
+            # "not found after full scan" without ever looking around.
+            obs = ctx.body.observe()
+            return _fallen(obs) or Outcome(Status.FAILED, "body could not turn_left"), obs
         obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f, obs
@@ -70,7 +75,10 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
             return Outcome(Status.FAILED, f"lost {target}")
         if abs(d.bearing_deg) <= AIM_DEG:
             return Outcome(Status.OK, f"facing {d.name}", {"bearing_deg": d.bearing_deg})
-        ctx.body.act("turn_left" if d.bearing_deg > 0 else "turn_right")
+        primitive = "turn_left" if d.bearing_deg > 0 else "turn_right"
+        if not ctx.body.act(primitive):
+            obs = ctx.body.observe()
+            return _fallen(obs) or Outcome(Status.FAILED, f"body could not {primitive}")
         obs = ctx.body.observe()
     return Outcome(Status.FAILED, "aim timeout")
 
@@ -97,9 +105,12 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
         if d.distance_m is not None and d.distance_m <= stop_at:
             return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
-            ctx.body.act("turn_left" if d.bearing_deg > 0 else "turn_right")
+            primitive = "turn_left" if d.bearing_deg > 0 else "turn_right"
         else:
-            ctx.body.act("forward")
+            primitive = "forward"
+        if not ctx.body.act(primitive):
+            obs = ctx.body.observe()
+            return _fallen(obs) or Outcome(Status.FAILED, f"body could not {primitive}")
         obs = ctx.body.observe()
     return Outcome(Status.FAILED, "walk timeout")
 
