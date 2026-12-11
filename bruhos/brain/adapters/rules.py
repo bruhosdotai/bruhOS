@@ -56,11 +56,18 @@ class RulesPlanner(Planner):
                 "next", "finally", "yes", "no", "wait", "look", "listen",
                 "today", "tomorrow", "hey", "hi", "hello", "thanks",
                 "robot", "bruh",
+                # Adverbs that open an instruction (explicit list, so a
+                # name ending in -ly such as Emily/Lily/Molly is not
+                # exempted by its spelling).
+                "quickly", "slowly", "carefully", "gently", "quietly",
+                "softly", "loudly", "happily", "gladly", "kindly",
+                "politely", "patiently", "eagerly", "finally", "firstly",
+                "secondly", "thirdly", "lastly", "actually", "basically",
+                "really", "simply", "justly", "safely", "steadily",
                 # The action verb itself before a trailing vocative.
                 "wave", "kick", "walk", "follow", "grab", "drop", "stop",
                 "stand", "go", "come", "pick", "take", "hold", "put",
             }
-            and not name.endswith("ly")
             for name in vocatives
         ):
             return []

@@ -36,6 +36,9 @@ def test_vocative_name_plans_nothing():
         "Sarah, stand up.",
         "Hey Alice, wave.",
         "Wave, Alice.",
+        "Emily, wave.",
+        "Wave, Lily.",
+        "Molly, kick the ball.",
     ):
         assert _plan(text) == [], text
 
@@ -50,6 +53,9 @@ def test_alice_wave_episode_does_not_certify():
 def test_opener_robot_and_plain_instruction_unchanged():
     assert [c.skill for c in _plan("Quickly, wave.")] == ["wave"]
     assert [c.skill for c in _plan("Please, wave.")] == ["wave"]
+    assert [c.skill for c in _plan("Slowly, wave.")] == ["wave"]
+    assert [c.skill for c in _plan("Carefully, pick up the red block.")] == [
+        "walk_toward", "grab"]
     assert [c.skill for c in _plan("Now, wave.")] == ["wave"]
     assert [c.skill for c in _plan("Robot, wave.")] == ["wave"]
     assert [c.skill for c in _plan("Wave, please.")] == ["wave"]
