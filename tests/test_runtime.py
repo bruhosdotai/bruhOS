@@ -1,9 +1,12 @@
+import math
 import threading
 import time
 
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
-from bruhos.runtime import Runtime
+from bruhos.runtime import Runtime, RuntimeConfig
 from bruhos.schemas import SkillCall
 from bruhos.sim.kinematic import SimBody, World
 from bruhos.trace import Sink, SinkDispatcher
@@ -93,3 +96,17 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+@pytest.mark.parametrize("field", ["max_recoveries", "max_replans", "max_skill_steps"])
+@pytest.mark.parametrize("value", [math.inf, math.nan, -1, 2.5, True, "3"])
+def test_runtime_config_rejects_a_budget_that_never_trips(field, value):
+    # inf/nan make the `count >= cap` budget checks false forever: a robot that
+    # stays fallen would be told to stand up without limit.
+    with pytest.raises(ValueError, match=field):
+        RuntimeConfig(**{field: value})
+
+
+def test_runtime_config_accepts_zero_budgets():
+    cfg = RuntimeConfig(max_recoveries=0, max_replans=0, max_skill_steps=0)
+    assert (cfg.max_recoveries, cfg.max_replans, cfg.max_skill_steps) == (0, 0, 0)

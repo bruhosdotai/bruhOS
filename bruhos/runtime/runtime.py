@@ -25,6 +25,15 @@ class RuntimeConfig:
     max_replans: int = 1           # brain re-plans after a failed skill
     max_skill_steps: int = 120     # primitive budget inside one skill
 
+    def __post_init__(self) -> None:
+        # The budgets are enforced with `count >= cap`; an inf/nan cap makes that
+        # comparison false forever, so a robot that stays fallen would be told
+        # to stand up without limit (likewise an unbounded replan loop).
+        for name in ("max_recoveries", "max_replans", "max_skill_steps"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer, got {value!r}")
+
 
 class Runtime:
     def __init__(self, body: Body, brain: Planner, sinks: SinkDispatcher | None = None,
