@@ -1,4 +1,4 @@
-"""kick/wave must not run their primitive on a robot that is already fallen.
+"""grab/release/kick/wave must not run their primitive on a robot that is already fallen.
 
 The other skills check the IMU before acting (detect/look_at/walk_toward via
 ``_scan``, follow_line directly), but kick and wave acted first and only
@@ -43,5 +43,18 @@ def test_kick_does_not_act_while_fallen():
 def test_wave_does_not_act_while_fallen():
     body = FallenAlwaysRuns()
     out = run_skill(SkillContext(body), SkillCall("wave", {}))
+    assert out.status is Status.FALLEN
+    assert body.acts == []
+
+def test_grab_does_not_act_while_fallen():
+    body = FallenAlwaysRuns()
+    out = run_skill(SkillContext(body), SkillCall("grab", {}))
+    assert out.status is Status.FALLEN
+    assert body.acts == []
+
+
+def test_release_does_not_act_while_fallen():
+    body = FallenAlwaysRuns()
+    out = run_skill(SkillContext(body), SkillCall("release", {}))
     assert out.status is Status.FALLEN
     assert body.acts == []
