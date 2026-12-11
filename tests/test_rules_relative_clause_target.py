@@ -39,6 +39,10 @@ def test_relative_clause_target_plans_nothing():
         "Grab the cube she showed you.",
         "Kick the ball he chose.",
         "Walk to the block they selected.",
+        "Pick up the block I was pointing at.",
+        "Pick up the block that was pointed at.",
+        "Grab the ball she was showing you.",
+        "Find the cube that was mentioned.",
     ):
         assert _plan(text) == [], text
 

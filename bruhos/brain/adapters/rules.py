@@ -47,9 +47,14 @@ class RulesPlanner(Planner):
         # a colour clause the catalog can express stays planned,
         # and a stop above still halts.)
         if re.search(r"\b(?:block|cube|brick|ball)\s+(?:that\s+|which\s+)?"
-                     r"(?:i|we|you|he|she|they)\s+"
+                     r"(?:(?:i|we|you|he|she|they)\s+"
                      r"(?:pointed\s+at|mentioned|talked\s+about|saw|"
-                     r"showed|chose|chosen|selected|indicated|picked)\b", s):
+                     r"showed|chose|chosen|selected|indicated|picked"
+                     r"|(?:was|were)\s+(?:pointing\s+at|mentioning|"
+                     r"talking\s+about|showing|choosing|selecting|"
+                     r"indicating|picking))"
+                     r"|(?:was|were)\s+(?:pointed\s+at|mentioned|shown|"
+                     r"chosen|selected|indicated|picked))\b", s):
             return []
 
         if has("stand up", "get up", "get back up"):
