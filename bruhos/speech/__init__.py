@@ -18,6 +18,13 @@ class SpeechConfig:
     allow_non_english: bool = False
 
     def __post_init__(self) -> None:
+        # A mistyped TOML value (language = 123, asr_model = "") is not a
+        # language/model at all: with allow_non_english=True it used to pass
+        # this gate and only fail inside faster-whisper at transcribe time.
+        for name in ("language", "asr_model"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string, got {value!r}")
         if self.language != "en" and not self.allow_non_english:
             raise ValueError(f"bruhOS is English-first; language={self.language!r} needs allow_non_english=True")
 
