@@ -37,6 +37,28 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A past-time instruction ("wave yesterday", "kick the
+        # ball last night") asks for an action at a time that has
+        # already passed; the verb branches below would perform it
+        # now and certify success. The planner cannot act in the
+        # past, so plan nothing. (A deferred future instruction is
+        # open #444 and a past-tense question "did you wave" is
+        # open #447; a relative clause about the past -- "pick up
+        # the block you dropped yesterday" -- is a present
+        # instruction and stays, as do "today" and a stop above.)
+        if re.search(
+            r"^\s*(?:please\s+)?"
+            r"(?:wave|kick|drop|greet|follow|stand up|pick up|grab|"
+            r"take|hold|walk|look|find)\b"
+            r"(?![^?]*\b(?:you|that|which|who)\b)"
+            r"[^?]*\b(?:yesterday|last\s+(?:night|week|month|year))"
+            r"\s*$"
+            r"|^\s*you\s+(?:waved|kicked|dropped|greeted|followed|"
+            r"stood)\b[^?]*"
+            r"\b(?:yesterday|last\s+(?:night|week|month|year))\s*$",
+            s,
+        ):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
