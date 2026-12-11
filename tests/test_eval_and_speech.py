@@ -44,3 +44,23 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("bad", [123, None, "", "  ", ["en"], True])
+def test_speech_language_must_be_a_nonempty_string(bad):
+    # TOML `language = 123` (or an empty string) used to sail through the
+    # English-first check when allow_non_english=True and only blow up
+    # inside faster-whisper's transcribe(language=...) much later.
+    with pytest.raises(ValueError, match="language"):
+        SpeechConfig(language=bad, allow_non_english=True)
+
+
+@pytest.mark.parametrize("bad", [123, None, "", "  ", ["base.en"], True])
+def test_speech_asr_model_must_be_a_nonempty_string(bad):
+    with pytest.raises(ValueError, match="asr_model"):
+        SpeechConfig(asr_model=bad)
+
+
+def test_valid_speech_config_still_accepted():
+    cfg = SpeechConfig(language="id", asr_model="base", allow_non_english=True)
+    assert (cfg.language, cfg.asr_model) == ("id", "base")
