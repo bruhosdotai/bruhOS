@@ -37,6 +37,26 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A target identified only by a relative clause ("the block
+        # I pointed at", "the ball we talked about") cannot be
+        # expressed in the colour+noun catalog target: the clause
+        # would be dropped and Observation.find would resolve the
+        # remainder to the nearest match, so the robot grabs a
+        # different object and reports success. No plan is the
+        # honest answer. (A present spatial relation is open #436;
+        # a colour clause the catalog can express stays planned,
+        # and a stop above still halts.)
+        if re.search(r"\b(?:block|cube|brick|ball)\s+(?:that\s+|which\s+)?"
+                     r"(?:(?:i|we|you|he|she|they)\s+"
+                     r"(?:pointed\s+at|mentioned|talked\s+about|saw|"
+                     r"showed|chose|chosen|selected|indicated|picked"
+                     r"|(?:was|were)\s+(?:pointing\s+at|mentioning|"
+                     r"talking\s+about|showing|choosing|selecting|"
+                     r"indicating|picking))"
+                     r"|(?:was|were)\s+(?:pointed\s+at|mentioned|shown|"
+                     r"chosen|selected|indicated|picked))\b", s):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
