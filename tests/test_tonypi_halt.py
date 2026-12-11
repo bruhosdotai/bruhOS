@@ -58,3 +58,26 @@ def test_halt_after_resume_stands_again(monkeypatch):
     body.halt()
     _wait_for(agc, "stand", count=2)
     assert agc.calls == ["stop", "stand", "stop", "stand"]
+
+
+def test_failed_halt_can_be_retried(monkeypatch):
+    body, agc = _body(monkeypatch)
+    real_stop = agc.stopAction
+    attempts = []
+
+    def flaky_stop():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("SDK hiccup")
+        real_stop()
+
+    agc.stopAction = flaky_stop
+    try:
+        body.halt()
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("first halt should propagate the stop failure")
+    body.halt()
+    _wait_for(agc, "stand")
+    assert agc.calls == ["stop", "stand"]
