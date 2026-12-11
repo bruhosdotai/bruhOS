@@ -40,6 +40,23 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A statement assigning the action to the speaker ("I will
+        # wave", "let me ...", "my turn to ...") or to nobody
+        # ("nobody wave") does not instruct this robot, but the verb
+        # branches below would perform it and report success. Asking
+        # the robot ("I want you to wave") does not match, and a stop
+        # above still halts.
+        if (
+            re.search(
+                r"^ i (?:will|shall|am going to|m going to|want to|"
+                r"need to|have to|am about to|m about to) ",
+                s,
+            )
+            or has("let me", "my turn")
+            or s.startswith((" nobody ", " no one "))
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
