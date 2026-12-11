@@ -37,6 +37,20 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A two-limb action ("kick with both feet", "wave with both
+        # hands") cannot be honoured: kick takes a single foot and
+        # wave is a single primitive, so the branches below would
+        # perform it with one limb and certify success. Plan
+        # nothing. (A wrong body part is open #494; one correct
+        # limb and a stop above are unchanged.)
+        if re.search(
+            r"\bkick\b.*\bboth\s+(?:your\s+|of\s+your\s+)?(?:feet|legs)\b"
+            r"|\bboth\s+(?:your\s+|of\s+your\s+)?(?:feet|legs)\b.*\bkick\b"
+            r"|\bwave\b.*\bboth\s+(?:your\s+|of\s+your\s+)?(?:hands|arms)\b"
+            r"|\bboth\s+(?:your\s+|of\s+your\s+)?(?:hands|arms)\b.*\bwave\b",
+            s,
+        ):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
