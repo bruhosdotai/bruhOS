@@ -35,3 +35,22 @@ def test_observe_after_close_raises_instead_of_inventing_an_upright_robot(monkey
     body.close()
     with pytest.raises(RuntimeError, match="closed"):
         body.observe()
+
+
+def test_observe_raises_if_close_happens_during_camera_read(monkeypatch):
+    # Check-then-use race: close() landing mid-observe (here re-entrantly
+    # from the camera read, the same interleaving another thread could
+    # produce) must not let observe() return a fabricated observation.
+    body = _body(monkeypatch)
+
+    class ClosingCamera:
+        def read(self):
+            body.close()
+            return False, None
+
+        def release(self):
+            pass
+
+    body.cap = ClosingCamera()
+    with pytest.raises(RuntimeError, match="closed"):
+        body.observe()

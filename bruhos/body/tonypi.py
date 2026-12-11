@@ -41,7 +41,7 @@ class TonyPiBody(Body):
         self.actions: dict[str, str | None] = {p: None for p in PRIMITIVES} | cfg.get("actions", {})
         self.agc = _load_agc(body.get("sdk_path"))
         self.action_path = body.get("action_path")
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._halted = threading.Event()
         self._closed = threading.Event()
         self.frame = 0
@@ -70,20 +70,28 @@ class TonyPiBody(Body):
                                imu.get("fall_deg", 55.0), imu.get("forward_sign", 1))
 
     def observe(self) -> Observation:
-        if self._closed.is_set():
-            # The camera/IMU are released; falling through would report an
-            # empty scene and an upright IMU that were never measured.
-            raise RuntimeError("TonyPi body is closed; sensors are released")
-        self.frame += 1
-        objects, line = [], LineReading()
-        if self.cap is not None:
-            ok, frame = self.cap.read()
-            if ok:
-                objects = self.detector.detect(frame)
-                line = self.line.read(frame)
-        imu = self.imu.read() if self.imu else Imu()
-        return Observation(t=round(time.monotonic(), 3), frame=self.frame, objects=objects,
-                           imu=imu, line=line, holding=self.holding)
+        # Hold _lock across the closed check and the sensor reads so a
+        # concurrent close() cannot release the sensors mid-read. The lock
+        # is re-entrant, so a close() re-entered from a sensor callback on
+        # this thread cannot deadlock; the re-check after the reads then
+        # fails closed instead of returning a fabricated observation.
+        with self._lock:
+            if self._closed.is_set():
+                # The camera/IMU are released; falling through would report
+                # an empty scene and an upright IMU that were never measured.
+                raise RuntimeError("TonyPi body is closed; sensors are released")
+            self.frame += 1
+            objects, line = [], LineReading()
+            if self.cap is not None:
+                ok, frame = self.cap.read()
+                if ok:
+                    objects = self.detector.detect(frame)
+                    line = self.line.read(frame)
+            imu = self.imu.read() if self.imu else Imu()
+            if self._closed.is_set():
+                raise RuntimeError("TonyPi body is closed; sensors are released")
+            return Observation(t=round(time.monotonic(), 3), frame=self.frame, objects=objects,
+                               imu=imu, line=line, holding=self.holding)
 
     def act(self, primitive: str) -> bool:
         if self._halted.is_set():
@@ -115,8 +123,15 @@ class TonyPiBody(Body):
         self._halted.clear()
 
     def close(self) -> None:
-        self._closed.set()
-        if self.cap is not None:
-            self.cap.release()
-        if self.imu:
-            self.imu.close()
+        # Same lock as observe(): releasing the sensors is atomic with
+        # respect to an in-flight observation (which either finishes
+        # first or, if close re-entered from its own sensor read, sees
+        # _closed on re-check and raises).
+        with self._lock:
+            if self._closed.is_set():
+                return
+            self._closed.set()
+            if self.cap is not None:
+                self.cap.release()
+            if self.imu:
+                self.imu.close()
