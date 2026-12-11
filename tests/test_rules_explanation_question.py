@@ -34,6 +34,10 @@ def test_explanation_question_plans_nothing():
         "Do you know how to wave?",
         "What does wave mean?",
         "Please explain how to kick the ball.",
+        "How do you stand up?",
+        "Why did you stand up?",
+        "How can you wave?",
+        "How could you pick up the red block?",
     ):
         assert _plan(text) == [], text
 
@@ -49,4 +53,5 @@ def test_polite_request_and_imperative_unchanged():
     assert [c.skill for c in _plan("Can you wave?")] == ["wave"]
     assert [c.skill for c in _plan("Could you pick up the red block?")] == ["walk_toward", "grab"]
     assert [c.skill for c in _plan("Wave.")] == ["wave"]
+    assert [c.skill for c in _plan("Stand up.")] == ["stand_up"]
     assert [c.skill for c in _plan("Stop.")] == ["stop"]
