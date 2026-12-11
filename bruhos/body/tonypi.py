@@ -13,7 +13,7 @@ import threading
 import time
 from typing import Any
 
-from bruhos.body.base import PRIMITIVES, Body
+from bruhos.body.base import PRIMITIVES, Body, reject_unknown_config_keys
 from bruhos.schemas import Imu, LineReading, Observation
 
 SDK_MODULES = ("hiwonder.ActionGroupControl", "HiwonderSDK.ActionGroupControl", "ActionGroupControl")
@@ -35,6 +35,12 @@ class TonyPiBody(Body):
     name = "tonypi"
 
     def __init__(self, cfg: dict[str, Any]):
+        reject_unknown_config_keys(cfg, {
+            "body": {"name", "sdk_path", "action_path", "turn_step_deg"},
+            "camera": {"enabled", "device", "width", "height", "hfov_deg"},
+            "imu": {"enabled", "bus", "address", "fall_deg", "forward_sign"},
+            "perception": {"hsv"},
+        })
         body = cfg.get("body", {})
         self.name = body.get("name", "tonypi")
         self.turn_step_deg = float(body.get("turn_step_deg", 15.0))

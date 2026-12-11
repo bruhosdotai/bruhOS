@@ -21,6 +21,25 @@ PRIMITIVES = (
 )
 
 
+def reject_unknown_config_keys(cfg: dict, known: dict[str, set[str]]) -> None:
+    """Reject typo'd keys in the config sections a body reads.
+
+    Bodies read config with ``.get(key, default)``, so an unknown key would
+    otherwise be silently ignored while the default runs instead of the
+    operator's setting (``[camera] enable = false`` leaving the camera on).
+    Sections not in ``known`` belong to the CLI or the other body and are
+    left alone; a non-table section is left to the caller's own handling.
+    """
+    for section, keys in known.items():
+        value = cfg.get(section, {})
+        if not isinstance(value, dict):
+            continue
+        unknown = sorted(set(value) - keys)
+        if unknown:
+            raise ValueError(f"unknown key(s) in [{section}]: {unknown} "
+                             f"(valid: {', '.join(sorted(keys))})")
+
+
 class Body(ABC):
     name: str = "body"
     turn_step_deg: float = 15.0

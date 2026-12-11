@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from bruhos._net import require_secure
-from bruhos.body.base import PRIMITIVES, Body
+from bruhos.body.base import PRIMITIVES, Body, reject_unknown_config_keys
 from bruhos.schemas import Detection, Imu, Observation
 
 WALK_PRIMITIVES = ("forward", "turn_left", "turn_right")
@@ -52,6 +52,12 @@ class ElizaBridgeBody(Body):
     name = "eliza_bridge"
 
     def __init__(self, cfg: dict[str, Any]):
+        reject_unknown_config_keys(cfg, {
+            "body": {"name", "url", "turn_step_deg", "timeout_s", "fall_deg",
+                     "forward_sign", "allow_insecure"},
+            "walk": {"speed", "height", "forward_x", "turn_yaw", "forward_s",
+                     "turn_s", "heartbeat_s"},
+        })
         body = cfg.get("body", {})
         self.name = body.get("name", "eliza_bridge")
         self.url = body.get("url", "ws://127.0.0.1:9100")
