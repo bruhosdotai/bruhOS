@@ -35,6 +35,16 @@ def test_desire_question_plans_nothing():
         "Should you stand up?",
         "Do you wish to wave?",
         "Would you rather wave or kick the ball?",
+        "Hey, do you want to wave?",
+        "So, do you want to wave?",
+        "Well, would you like to wave?",
+        "Robot, do you want to wave?",
+        "Hey, should you stand up?",
+        "Would you like a kick?",
+        "Do you want a wave?",
+        "Do you wanna wave?",
+        "Would you want to wave?",
+        "Are you planning to wave?",
     ):
         assert _plan(text) == [], text
 

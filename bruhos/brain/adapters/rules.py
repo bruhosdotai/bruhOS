@@ -46,8 +46,11 @@ class RulesPlanner(Planner):
         # permission is open #485, which/should-I is open #478; a
         # polite "can you wave" request stays planned, and a stop
         # above still halts.)
-        if re.search(r"^\s*(?:do you (?:want|wish) to|would you "
-                     r"(?:like to|rather)|are you going to|should you)\b", s):
+        if re.search(r"^\s*(?:(?:hey|hi|hello|so|well|please|robot)\s+)*"
+                     r"(?:do you (?:want|wish)(?: to| a| an)|do you wanna|"
+                     r"would you (?:like(?: to| a| an)|rather|want to)|"
+                     r"are you (?:going|planning|intending) to|"
+                     r"should you)\b", s):
             return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
