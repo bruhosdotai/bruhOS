@@ -40,6 +40,14 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An "avoid/avoiding ..." clause names an object to steer clear
+        # of, but _target() below picks the colour/noun inside that
+        # clause, so the robot walks to exactly the avoided object.
+        # No skill takes an avoidance argument, so plan nothing rather
+        # than certify the opposite. A stop above still halts.
+        if has("avoid", "avoiding"):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
