@@ -37,6 +37,12 @@ def test_named_third_party_relay_plans_nothing():
         "Tell Alice hello.",
         "Ask Alice where the red block is.",
         "Ask Mary if she can wave.",
+        "Hey, tell Alice to wave.",
+        "Could you tell Alice to wave?",
+        "Tell Dr Smith to wave.",
+        "Tell Mary Jane to stand up.",
+        "Tell Alice wave hello.",
+        "Ask Bob kick the ball.",
     ):
         assert _plan(text) == [], text
 
