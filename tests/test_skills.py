@@ -46,6 +46,17 @@ def test_from_dict_rejects_unknown_top_level_keys():
         SkillCall.from_dict({"skill": "grab", "arg": {"target": "box"}})
 
 
+def test_from_dict_rejects_falsy_non_dict_args():
+    # A present-but-falsy non-dict `args` must fail loudly too: `or {}` used
+    # to turn [], False and 0 into a no-argument call on defaults.
+    for bad in ([], False, 0, "left"):
+        with pytest.raises(ValueError, match="args must be an object"):
+            SkillCall.from_dict({"skill": "kick", "args": bad})
+    # Missing args (or an explicit null) still means "no arguments".
+    assert SkillCall.from_dict({"skill": "kick"}) == SkillCall("kick", {})
+    assert SkillCall.from_dict({"skill": "kick", "args": None}) == SkillCall("kick", {})
+
+
 def test_from_dict_round_trip_still_works():
     call = SkillCall("kick", {"foot": "left"})
     assert SkillCall.from_dict(call.to_dict()) == call

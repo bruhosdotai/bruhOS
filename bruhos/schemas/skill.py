@@ -31,7 +31,9 @@ class SkillCall:
         unknown = sorted(set(d) - {"skill", "args"})
         if unknown:
             raise ValueError(f"unknown keys in skill call: {unknown}")
-        args = d.get("args") or {}
+        args = d.get("args")
+        if args is None:
+            args = {}
         if not isinstance(args, dict):
             raise ValueError(f"args must be an object: {d!r}")
         return cls(skill=d["skill"], args=args)
