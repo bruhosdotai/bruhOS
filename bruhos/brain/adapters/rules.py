@@ -27,6 +27,29 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_DEFERRED = re.compile(
+    r"\b(?:tomorrow|tonight|later)\b"
+    r"|\bnext\s+(?:week|month|year|time)\b"
+    r"|\bin\s+(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|"
+    r"\d+)\s+(?:seconds?|minutes?|hours?|days?|weeks?)\b"
+    r"|\bwhen\b"
+    r"|\bafter\s+(?:i|we|you|he|she|they|lunch|dinner|breakfast|that)\b")
+
+
+def _is_deferred(instruction: str) -> bool:
+    """A timing/trigger the planner cannot honor: "tomorrow", "later",
+    "in five minutes", "when I say go", "after I leave".
+
+    The planner matches the action branch and drops the timing, so a
+    deferred instruction executed immediately and reported success.
+    It cannot schedule or wait for a trigger, so a deferred
+    instruction gets no plan. "In the box" is a destination, not a
+    delay, and is not matched. Digits are read from the raw
+    instruction because the normalized text strips them.
+    """
+    return bool(_DEFERRED.search(instruction.lower()))
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +62,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_deferred(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
