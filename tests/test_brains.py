@@ -117,3 +117,17 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_parse_plan_rejects_duplicate_json_keys():
+    # json.loads keeps only the last duplicate: without the guard the first
+    # of these executes a kick where a first-wins reader sees a stop.
+    for raw in (
+        '{"plan": [{"skill": "stop", "skill": "kick", "args": {}}]}',
+        '{"plan": [], "plan": [{"skill": "kick", "args": {}}]}',
+        '{"plan": [{"skill": "walk_toward", "args": {"target": "box", "target": "red_block"}}]}',
+        '{"plan": [{"skill": "stop", "ski\\u006cl": "kick", "args": {}}]}',
+    ):
+        with pytest.raises(ValueError, match="duplicate key"):
+            parse_plan(raw)
+    assert [c.skill for c in parse_plan('{"plan": [{"skill": "stop", "args": {}}]}')] == ["stop"]

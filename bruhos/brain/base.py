@@ -46,11 +46,23 @@ def guard_no_joint_actions(raw: Any) -> None:
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate key {key!r} in plan JSON")
+        obj[key] = value
+    return obj
+
+
 def parse_plan(raw: Any) -> list[SkillCall]:
     """Accept ``{"plan": [...]}``, a list of ``{"skill", "args"}`` objects, or shorthand strings."""
     if isinstance(raw, (bytes, str)):
         text = _FENCE.sub("", raw.decode() if isinstance(raw, bytes) else raw).strip()
-        raw = json.loads(text)
+        # json.loads keeps only the last duplicate key, so a reply carrying
+        # {"skill": "stop", "skill": "kick"} would execute the kick while a
+        # first-wins reader sees a stop. Reject duplicates at any depth.
+        raw = json.loads(text, object_pairs_hook=_no_duplicate_keys)
     guard_no_joint_actions(raw)
     items = raw.get("plan") if isinstance(raw, dict) else raw
     if not isinstance(items, list):
