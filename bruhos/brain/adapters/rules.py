@@ -27,6 +27,29 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_DURATION = re.compile(
+    r"\bfor\s+(?:the\s+next\s+|another\s+)?"
+    r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|"
+    r"twelve|fifteen|twenty|thirty|forty|fifty|sixty|ninety|half\s+a)"
+    r"(?:[- ](?!seconds?\b|minutes?\b|hours?\b)[a-z]+)?"
+    r"\s+(?:more\s+)?(?:seconds?|minutes?|hours?)\b"
+    r"|\bfor\s+(?:a|an)\s+(?:minute|hour)\b")
+
+
+def _has_explicit_duration(instruction: str) -> bool:
+    """An explicit length: "wave for ten seconds", "follow the line
+    for one minute".
+
+    The planner matches a single intent branch and drops the length,
+    so the episode reported success after one fixed-length primitive.
+    No skill takes a duration argument, so an instruction with an
+    explicit "for <length>" gets no plan. A vague or brief span
+    ("for a moment", "for a second") is not matched. Digits are read
+    from the raw instruction because the normalized text strips them.
+    """
+    return bool(_DURATION.search(instruction.lower()))
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +62,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _has_explicit_duration(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
