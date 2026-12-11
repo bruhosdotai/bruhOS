@@ -40,6 +40,15 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A "without ..." constraint can forbid the only means the plan
+        # has (pick up/kick without walking or touching, wave without
+        # moving); no skill honours that, so plan nothing rather than
+        # performing the forbidden means. A stop above still halts.
+        if has("without walking", "without moving", "without approaching",
+               "without touching", "without grabbing", "without reaching",
+               "without using your hand", "without using your hands"):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
