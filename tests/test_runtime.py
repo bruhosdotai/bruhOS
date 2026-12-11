@@ -1,6 +1,8 @@
 import threading
 import time
 
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
 from bruhos.runtime import Runtime
@@ -36,6 +38,15 @@ def test_fall_mid_skill_recovers_and_resumes():
     resumed = ep.steps[kinds.index("recovery") + 1]
     assert resumed.call == ep.steps[kinds.index("recovery") - 1].call
     assert ep.success and "in_box:red_block" in body.world.events
+
+
+def test_falls_at_must_name_a_locomotion_step():
+    # act() counts locomotion steps from 1, so these entries could never
+    # trigger a fall and would silently turn a fall test into a no-fall run.
+    for bad in ({0}, {-1}, {1.5}, {"2"}, {True}):
+        with pytest.raises(ValueError, match="falls_at"):
+            SimBody(falls_at=bad)
+    assert SimBody(falls_at={1, 4}).falls_at == {1, 4}
 
 
 def test_unregistered_skill_from_brain_never_reaches_body():
