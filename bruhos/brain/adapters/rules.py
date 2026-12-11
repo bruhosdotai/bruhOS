@@ -37,6 +37,34 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A comma vocative names who should act: "Alice, wave" is for
+        # Alice, not this robot, so plan nothing rather than perform
+        # it and certify success. Discourse openers ("please,",
+        # "quickly,", "now,") and addressing the robot itself
+        # ("robot, wave") are not names and stay; a stop above halts.
+        vocatives = [
+            m.group(1)
+            for m in (
+                re.match(r"\s*(?:hey\s+)?([a-z]+)\s*,", instruction.lower()),
+                re.search(r",\s*([a-z]+)\s*[.!?]*\s*$", instruction.lower()),
+            )
+            if m
+        ]
+        if any(
+            name not in {
+                "please", "now", "okay", "ok", "well", "so", "first", "then",
+                "next", "finally", "yes", "no", "wait", "look", "listen",
+                "today", "tomorrow", "hey", "hi", "hello", "thanks",
+                "robot", "bruh",
+                # The action verb itself before a trailing vocative.
+                "wave", "kick", "walk", "follow", "grab", "drop", "stop",
+                "stand", "go", "come", "pick", "take", "hold", "put",
+            }
+            and not name.endswith("ly")
+            for name in vocatives
+        ):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
