@@ -32,6 +32,9 @@ def test_simultaneous_while_plans_nothing():
         "Follow the line while waving.",
         "Wave while you walk to the red block.",
         "Pick up the red block while you wave.",
+        "Wave while you are walking to the red block.",
+        "Walk to the red block while you are waving.",
+        "Wave while you're walking to the red block.",
     ):
         assert _plan(text) == [], text
 

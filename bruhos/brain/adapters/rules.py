@@ -44,7 +44,7 @@ class RulesPlanner(Planner):
         # once; no plan runs simultaneously, so plan neither half alone.
         # A while-clause naming a state (standing/holding) stays.
         if re.search(
-            r"\bwhile (you )?(wave|waving|walk|walking|pick|picking|kick|kicking"
+            r"\bwhile (you (are|re) |you )?(wave|waving|walk|walking|pick|picking|kick|kicking"
             r"|follow|following|grab|grabbing|carry|carrying)\b",
             s,
         ):
