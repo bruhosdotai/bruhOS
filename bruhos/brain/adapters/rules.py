@@ -35,6 +35,19 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        # A command word used as a noun is not a command: "stop sign",
+        # "stand-up comedy" and "a drop of water" name things, and "the
+        # wave was big" states a fact. Neutralise the compounds so a
+        # real instruction around one ("pick up the red block near the
+        # stop sign") still plans; plan nothing for the statement.
+        s = re.sub(r"\bstop sign\b|\bstand ?up comedy\b|\bdrop of\b", " ", s)
+        if re.search(
+            r"\b(the|a|that) (wave|kick|drop|stop|halt) (was|is|crashed|fell)\b"
+            r"|\b(that|this) is a (wave|kick|drop)\b",
+            s,
+        ):
+            return []
+
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
