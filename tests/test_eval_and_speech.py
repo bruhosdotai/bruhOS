@@ -52,7 +52,11 @@ def test_rules_do_not_execute_someone_or_everyone_instructions():
     obs = Observation(t=0.0, frame=0)
     for text in ("Someone wave hello.", "Somebody should kick the ball.",
                  "Anyone pick up the red block.", "Everyone wave hello.",
-                 "Everybody put the red block in the box.", "All of you wave hello."):
+                 "Everybody put the red block in the box.", "All of you wave hello.",
+                 "Hey everyone, wave hello.", "Hi somebody, kick the ball.",
+                 "Everyone, wave hello.", "Anyone, please pick up the red block.",
+                 "Someone must wave.", "Someone has to wave.",
+                 "Someone get up."):
         assert planner.plan(text, obs, []) == [], text
     # Direct commands, a group stop, and a someone-clause before a direct
     # command still plan as before.
