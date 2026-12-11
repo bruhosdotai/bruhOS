@@ -40,6 +40,18 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A how/why explanation question asks about the action; no skill
+        # answers it, so it must not perform the action it names. A polite
+        # request ("can you wave") is an instruction and stays.
+        if re.search(
+            r"^\s*(please )?(how|why) (do|did|does|would|are|is) you\b"
+            r"|^\s*(please )?(show me|explain|tell me) how to\b"
+            r"|^\s*do you know how to\b"
+            r"|^\s*what does \w+ mean\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
