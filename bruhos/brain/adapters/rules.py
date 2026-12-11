@@ -27,6 +27,24 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_NOT_A_COMMAND = re.compile(
+    r"^\s*(?:did|didn'?t|have|has|had|was|were)\s+(?:you|it|the\s+robot)\b"
+    r"|\b(?:tell|ask)\s+(?:him|her|them)\s+to\b")
+
+
+def _is_not_a_command(instruction: str) -> bool:
+    """A past-tense question, or an action assigned to a third party:
+    "did you wave?", "tell him to wave".
+
+    The planner matches the action verb wherever it appears, so a
+    question about something already done made the robot do it now,
+    and "tell her to pick up the red block" made the robot grab it
+    itself. Neither sentence instructs this robot, so it gets no
+    plan. A polite request ("can you wave?") is not matched.
+    """
+    return bool(_NOT_A_COMMAND.search(instruction.lower()))
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +57,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_not_a_command(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
