@@ -40,6 +40,16 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A while-clause naming a second action asks for two skills at
+        # once; no plan runs simultaneously, so plan neither half alone.
+        # A while-clause naming a state (standing/holding) stays.
+        if re.search(
+            r"\bwhile (you )?(wave|waving|walk|walking|pick|picking|kick|kicking"
+            r"|follow|following|grab|grabbing|carry|carrying)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
