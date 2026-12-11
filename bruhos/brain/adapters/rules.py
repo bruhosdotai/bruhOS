@@ -40,6 +40,23 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A self-correction supersedes its first half ("rather than
+        # wave, pick up ...", "wave, actually pick up ...", "the red
+        # block, I mean the blue block"); the planner cannot tell
+        # which half is final, so plan nothing rather than executing
+        # the part the speaker took back. A marker with nothing
+        # before it ("actually, wave") and a chosen-first "rather
+        # than" are not matched. A stop above still halts.
+        if re.search(
+            r"^\s*rather than (?:wave|kick|pick|grab|put|place|drop"
+            r"|follow|walk|go)\b"
+            r"|\b(?:wave|kick|grab|pick|up|follow|block|ball|box|line)"
+            r"\s+(?:actually|i mean|no wait|wait)"
+            r"\s+(?:pick|wave|kick|grab|put|place|drop|follow|walk|the)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
