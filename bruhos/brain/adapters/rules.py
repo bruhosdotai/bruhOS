@@ -37,6 +37,18 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A desire/intention question ("do you want to wave",
+        # "are you going to kick the ball", "should you stand up")
+        # asks what the robot wants or intends; the verb branches
+        # below would perform the action named and report success.
+        # No skill answers a question, so plan nothing. (Ability/
+        # permission is open #485, which/should-I is open #478; a
+        # polite "can you wave" request stays planned, and a stop
+        # above still halts.)
+        if re.search(r"^\s*(?:do you (?:want|wish) to|would you "
+                     r"(?:like to|rather)|are you going to|should you)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
