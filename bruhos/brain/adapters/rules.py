@@ -37,6 +37,22 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A named hand side ("wave with your left hand", "pick up
+        # the block with your right hand") cannot be honoured: the
+        # wave and grab skills take no hand argument, so the
+        # branches below would perform it with whichever hand the
+        # primitive uses and certify success. Plan nothing. (Both
+        # hands is open #513, a wrong body part is open #494; one
+        # unnamed hand, a named foot for kick -- which does take a
+        # foot argument -- and a stop above are unchanged.)
+        if re.search(
+            r"\b(?:wave|grab|pick up|take|hold)\b.*"
+            r"\b(?:left|right)\s+hand\b"
+            r"|\b(?:left|right)\s+hand\b.*"
+            r"\b(?:wave|grab|pick|take|hold)\b",
+            s,
+        ):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
