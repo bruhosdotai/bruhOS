@@ -65,6 +65,19 @@ def test_espeak_text_never_becomes_an_option(monkeypatch):
     assert kw["input"] == b"-w/home/pi/.bashrc hello"
 
 
+def test_tts_survives_a_lone_surrogate_in_the_text(monkeypatch, capsys):
+    # Planner/ASR JSON can carry a lone surrogate ("\ud800" via json.loads); speaking
+    # the rest of the sentence must not die on the one unencodable character.
+    calls = []
+    monkeypatch.setattr(speech.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
+    tts = speech.EspeakTTS.__new__(speech.EspeakTTS)
+    tts.cfg, tts.bin = speech.SpeechConfig(), "espeak-ng"
+    tts.say("hello \ud800 world")
+    assert calls[0][1]["input"] == "hello ? world".encode()
+    speech.PrintTTS().say("hello \ud800 world")
+    assert capsys.readouterr().out == "[bruh] hello ? world\n"
+
+
 @pytest.mark.parametrize("url", ["http://203.0.113.9/v1", "http://example.com/v1", "http://192.168.1.50:8000/v1"])
 def test_real_api_key_is_never_sent_over_plain_http(url):
     with pytest.raises(ValueError, match="cleartext"):
