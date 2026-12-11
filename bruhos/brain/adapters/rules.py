@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A recurring schedule (every day/daily/whenever/each time)
+        # repeats on a cycle or trigger no skill can honor; plan
+        # nothing rather than once-now-and-success. A stop above
+        # still halts immediately.
+        if has("every day", "every morning", "every afternoon",
+               "every evening", "every night", "every week",
+               "every month", "every year", "every hour",
+               "every minute", "every time", "each time", "whenever",
+               "daily", "weekly", "monthly", "hourly"):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
