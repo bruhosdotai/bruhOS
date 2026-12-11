@@ -1,8 +1,14 @@
+import copy
+
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Episode
 from bruhos.sim.kinematic import SimBody
 from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
+from bruhos.trace.hashing import seal, sha256_hex
 
 
 def _episode():
@@ -22,6 +28,32 @@ def test_roundtrip_and_tamper_detection(tmp_path):
     assert verify_episode(loaded) and loaded.trace_root == ep.trace_root
     loaded.steps[2].outcome["status"] = "failed"
     assert not verify_episode(loaded)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("success", False), ("end_reason", "tampered"), ("brain", "evil"), ("body", "evil"),
+    ("brain_version", "evil"), ("falls", 99), ("recoveries", 99),
+    ("started_at", 0.0), ("ended_at", 0.0), ("plan", [{"skill": "kick", "args": {}}]),
+])
+def test_header_tamper_detection(field, value):
+    # The header is what the dashboard and ChainSink report (success, end_reason, ...),
+    # so flipping any of it after sealing must break verification, not just step edits.
+    ep = _episode()
+    assert ep.success and verify_episode(ep)
+    tampered = copy.deepcopy(ep)
+    setattr(tampered, field, value)
+    assert not verify_episode(tampered)
+
+
+def test_zero_step_episode_root_commits_to_header():
+    # A no-plan episode has no steps; its root must not be the bare empty hash,
+    # or success/end_reason can be rewritten freely and still verify.
+    ep = Episode(episode_id="e1", instruction="Wave", brain="rules", body="sim",
+                 started_at=1.0, success=False, end_reason="no plan for instruction")
+    root = seal(ep)
+    assert root != sha256_hex(b"") and verify_episode(ep)
+    ep.success, ep.end_reason = True, "completed"
+    assert not verify_episode(ep)
 
 
 def test_reorder_changes_root():

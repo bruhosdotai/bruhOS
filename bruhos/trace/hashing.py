@@ -34,13 +34,21 @@ def merkle_root(leaves: list[str]) -> str:
 
 
 def seal(ep: Episode) -> str:
-    """Fill step hashes and the episode trace_root. Returns trace_root."""
-    prev = sha256_hex(canonical({"episode_id": ep.episode_id, "instruction": ep.instruction,
-                                 "skillpack_hash": ep.skillpack_hash}))
+    """Fill step hashes and the episode trace_root. Returns trace_root.
+
+    The chain starts from the whole header (minus trace_root itself): success,
+    end_reason, brain/body, plan, falls/recoveries and the timestamps are what
+    the dashboard and ChainSink report, so rewriting any of them in
+    episode.json must break verification just like editing a step does.
+    """
+    header = {k: v for k, v in ep.header().items() if k != "trace_root"}
+    prev = sha256_hex(canonical({"header": header}))
     for s in ep.steps:
         s.hash = step_hash(s, prev)
         prev = s.hash
-    ep.trace_root = merkle_root([s.hash for s in ep.steps])
+    # With no steps (e.g. a no-plan episode) the root is the header hash itself,
+    # not the bare empty hash, which would commit to nothing.
+    ep.trace_root = merkle_root([s.hash for s in ep.steps] or [prev])
     return ep.trace_root
 
 
