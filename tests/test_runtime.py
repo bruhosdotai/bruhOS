@@ -27,6 +27,14 @@ def test_put_red_in_box():
     assert [c["skill"] for c in ep.plan] == ["detect", "walk_toward", "grab", "walk_toward", "release"]
 
 
+def test_sim_body_rejects_unknown_primitive_without_crashing():
+    body = SimBody()
+    assert not body.act("fly")
+    assert not body.act("")
+    assert body.t == 0.0
+    assert body.act("wave")
+
+
 def test_fall_mid_skill_recovers_and_resumes():
     body = SimBody(falls_at={4})
     ep = Runtime(body, RulesPlanner()).run("Put the red one in the box.")
