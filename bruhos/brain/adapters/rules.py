@@ -40,6 +40,24 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An instrument phrase can name a body part that cannot perform
+        # the verb ("kick with your hand", "wave with your foot",
+        # "pick up ... with your mouth"); the branches below would
+        # perform it with a different part and report success. No skill
+        # takes a body-part argument, so plan nothing. The correct part
+        # ("kick with your foot", "wave with your hand") is unchanged,
+        # and a stop above still halts.
+        if re.search(
+            r"\bkick\b.*\b(?:with|using) (?:your |the )?"
+            r"(?:hand|hands|head|arm|arms|mouth|teeth|elbow|knee)\b"
+            r"|\b(?:wave|greet)\b.*\b(?:with|using) (?:your |the )?"
+            r"(?:foot|feet|leg|legs|head|mouth|teeth|toes)\b"
+            r"|\b(?:pick up|grab|take|hold)\b.*\b(?:with|using) (?:your |the )?"
+            r"(?:mouth|teeth|foot|feet|leg|legs|head|toes|chin)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
