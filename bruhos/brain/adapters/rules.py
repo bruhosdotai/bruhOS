@@ -37,6 +37,19 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # An exclusion ("any block except the red one", "a non-red block")
+        # rules one object out, but _target() below picks the first colour
+        # it sees -- the excluded one -- and the catalog has no exclusion
+        # argument to express "any block but that one" (walk_toward(block)
+        # resolves to the nearest block, which may be the excluded one).
+        # No plan is the honest answer; planning the excluded object and
+        # reporting success is the one outcome that must not happen. (A
+        # negated command -- "don't pick up ..." -- is a different branch.)
+        colors = "|".join(sorted(COLORS))
+        if re.search(rf"\b(except|other than|besides|anything but|any \w+ but|"
+                     rf"non (?:{colors})|isn t|aren t|wasn t|weren t|"
+                     rf"not (?:the )?(?:{colors}|block|cube|brick|box|bin|basket|ball|line))\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
