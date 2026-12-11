@@ -37,6 +37,24 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A causative naming another person ("make Alice wave",
+        # "let Alice wave", "teach Alice to wave") assigns the
+        # action to that person; the verb branches below would drop
+        # the causative and the name and perform it themselves. No
+        # skill makes another person act, so plan nothing. (A relay
+        # "tell Alice to wave" is open #503, a vocative "Alice,
+        # wave" is open #499, "let me" is open #495; "make sure to
+        # wave", "let go", and a stop above are unchanged.)
+        if re.search(
+            r"^\s*(?:please\s+)?(?:make|let|teach|have|get)\s+"
+            r"(?!me\b|us\b|you\b|the\b|a\b|an\b|it\b|sure\b|"
+            r"certain\b|go\b)"
+            r"(?:[a-z]+\s+){0,2}?[a-z]+\s+(?:to\s+)?"
+            r"(?:wave|kick|pick|grab|stand|drop|walk|look|find|put|"
+            r"take|hold|follow|greet)\b",
+            s,
+        ):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
