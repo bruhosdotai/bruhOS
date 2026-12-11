@@ -53,6 +53,10 @@ def test_shipped_configs_are_english(cfg):
     ("Kick the ball with your left foot.", "left"),
     ("Kick the ball to the left.", "left"),
     ("Kick the ball.", "right"),
+    ("Kick the ball with your right foot, not your left foot.", "right"),
+    ("Kick the ball with your left foot, not your right foot.", "left"),
+    ("Kick the ball with your right foot then your left foot.", "right"),
+    ("Kick the ball, never with your left foot.", "right"),
 ])
 def test_kick_direction_does_not_override_the_named_foot(instruction, foot):
     plan = RulesPlanner().plan(instruction, Observation(0, 0), [])
