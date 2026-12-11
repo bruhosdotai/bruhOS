@@ -37,6 +37,17 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A "do you want me to ...?" question offers the speaker's
+        # (or a third party's) action, not the robot's; the verb
+        # branches below would perform it themselves and report
+        # success. No skill answers a question, so plan nothing.
+        # (Wanting the robot itself to act is open #504, a speaker
+        # statement is open #495, and a stop above still halts.)
+        if re.search(r"^\s*(?:(?:hey|hi|hello|so|well|please|robot)\s+)*"
+                     r"(?:do you (?:want|wish)|would you like)\s+"
+                     r"(?:me|us|him|her|them)\s+to\b", s):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
