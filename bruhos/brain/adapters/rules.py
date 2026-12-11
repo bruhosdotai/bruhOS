@@ -37,6 +37,20 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A superlative/ordinal selection ("the farthest block", "the
+        # second red block") cannot be expressed in the catalog: the
+        # selection word would be dropped, _target() would keep only the
+        # colour/noun, and Observation.find resolves that to the nearest
+        # match -- the opposite object, reported as success. The planner
+        # also only sees the current field of view, so it cannot pick the
+        # farthest/second object itself. No plan is the honest answer.
+        # ("nearest"/"closest" are not guarded: nearest is what find()
+        # already resolves to, so those plan faithfully.)
+        if has("farthest", "furthest", "leftmost", "rightmost", "biggest",
+               "largest", "smallest", "tallest", "heaviest", "lightest") or re.search(
+                r"\b(second|third|fourth|fifth) (?:\w+ )?"
+                r"(block|cube|brick|ball|box|bin|basket|one)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
