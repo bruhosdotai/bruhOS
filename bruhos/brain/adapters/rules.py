@@ -27,6 +27,26 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_REPEATED = re.compile(
+    r"\b(?:twice|thrice)\b"
+    r"|\b(?:two|three|four|five|six|seven|eight|nine|ten|several|many|"
+    r"multiple|a couple of|a few)\s+times\b"
+    r"|\b(?:[2-9]|\d{2,})\s*times\b")
+
+
+def _is_repeated(instruction: str) -> bool:
+    """An explicit count above one: "wave twice", "kick it 3 times".
+
+    The planner matches a single intent branch and drops the count, so
+    the episode reported success after one run. It has no repetition
+    semantics -- a second grab would fail with a full hand -- so a
+    counted instruction gets no plan. "Once" / "one time" is a single
+    run and is not matched here. Digits are read from the raw
+    instruction because the normalized text strips them.
+    """
+    return bool(_REPEATED.search(instruction.lower()))
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +59,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_repeated(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
