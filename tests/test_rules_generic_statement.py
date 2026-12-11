@@ -38,6 +38,13 @@ def test_generic_statement_plans_nothing():
         "She waves hello every day.",
         "They wave hello.",
         "You always wave hello.",
+        "Robots follow the line.",
+        "A robot follows the line.",
+        "He follows the line.",
+        "She is following the line.",
+        "They follow the line.",
+        "They are following the line.",
+        "You always follow the line.",
     ):
         assert _plan(text) == [], text
 
@@ -54,4 +61,5 @@ def test_direct_instruction_and_stop_unchanged():
     assert [c.skill for c in _plan("Please wave.")] == ["wave"]
     assert [c.skill for c in _plan("Robot, wave.")] == ["wave"]
     assert [c.skill for c in _plan("Kick the ball.")] == ["walk_toward", "kick"]
+    assert [c.skill for c in _plan("Follow the line.")] == ["follow_line"]
     assert [c.skill for c in _plan("Stop.")] == ["stop"]

@@ -46,14 +46,14 @@ class RulesPlanner(Planner):
         if re.search(
             r"^\s*(?:(?:robots|people|humans|children|kids|adults)"
             r"(?:\s+(?:usually|often|always|sometimes|generally))?"
-            r"\s+(?:wave|kick|drop|greet|stand)\b"
-            r"|(?:a|the)\s+robot\s+(?:waves|kicks|drops|greets|stands)\b"
-            r"|(?:he|she)\s+(?:waves|kicks|drops|greets"
-            r"|is\s+(?:waving|kicking|dropping|greeting))\b"
-            r"|they\s+(?:wave|kick|drop|greet"
-            r"|are\s+(?:waving|kicking|dropping|greeting))\b"
+            r"\s+(?:wave|kick|drop|greet|stand|follow)\b"
+            r"|(?:a|the)\s+robot\s+(?:waves|kicks|drops|greets|stands|follows)\b"
+            r"|(?:he|she)\s+(?:waves|kicks|drops|greets|follows"
+            r"|is\s+(?:waving|kicking|dropping|greeting|following))\b"
+            r"|they\s+(?:wave|kick|drop|greet|follow"
+            r"|are\s+(?:waving|kicking|dropping|greeting|following))\b"
             r"|you\s+(?:always|usually|often|sometimes)"
-            r"\s+(?:wave|kick|drop|greet)\b)",
+            r"\s+(?:wave|kick|drop|greet|follow)\b)",
             s,
         ):
             return []
