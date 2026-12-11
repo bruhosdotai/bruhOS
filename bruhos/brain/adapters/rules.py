@@ -35,6 +35,25 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        # Mentioning a command word ("spell the word wave", "write
+        # the word stop") asks about the word; no skill spells,
+        # defines, or writes it, so plan nothing rather than
+        # performing the word named. This must precede the stop
+        # branch, or "write the word stop" halts the robot.
+        if re.search(
+            r"^\s*(?:please\s+)?(?:spell|define|translate|write|"
+            r"pronounce|read|explain)\s+(?:the\s+word\s+)?"
+            r"(?:wave|stop|halt|freeze|kick|follow|grab|drop|release)\b"
+            r"|\bthe\s+word\s+"
+            r"(?:wave|stop|halt|freeze|kick|follow|grab|drop|release)\b"
+            r"|^\s*(?:what\s+does\s+"
+            r"(?:wave|stop|halt|freeze|kick)\s+mean"
+            r"|how\s+do\s+you\s+spell\s+"
+            r"(?:wave|stop|halt|freeze|kick))\b",
+            s,
+        ):
+            return []
+
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
