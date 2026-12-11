@@ -41,18 +41,28 @@ class RulesPlanner(Planner):
             return [_c("stand_up")]
 
         # A possessive/material/shape/identity qualifier ("my block",
-        # "the wooden block", "the same block") cannot be expressed
+        # "the wooden block", "the same block", "Alice's block",
+        # "the block made of wood", "the block that is mine")
+        # cannot be expressed
         # in the colour+noun catalog target: it would be dropped and
         # Observation.find would resolve the remainder to the nearest
         # match, so the robot grabs someone else's block, or one of
         # the wrong material, and reports success. No plan is the
         # honest answer. (Size/pattern/shade adjectives are open
         # #439; box destinations are not guarded here.)
-        if re.search(r"\b(?:my|his|her|their|your|our|wooden|metal|plastic|"
-                     r"glass|rubber|paper|cardboard|round|square|triangular|"
-                     r"favorite|favourite|same)"
+        if re.search(r"\b(?:(?:my|his|her|their|your|our)(?:\s+own)?|"
+                     r"wooden|metal|plastic|glass|rubber|paper|cardboard|"
+                     r"round|square|triangular|favorite|favourite|same)"
                      r"\s+(?:(?:red|blue|green|yellow|black|white|orange|"
-                     r"purple)\s+)?(?:block|cube|brick|ball)\b", s):
+                     r"purple)\s+)?(?:block|cube|brick|ball)\b", s) or \
+                re.search(r"\b[a-z]+\s+s\s+(?:(?:red|blue|green|yellow|"
+                          r"black|white|orange|purple)\s+)?"
+                          r"(?:block|cube|brick|ball)\b", s) or \
+                re.search(r"\b(?:block|cube|brick|ball)\s+(?:made\s+of\s+"
+                          r"(?:wood|metal|plastic|glass|rubber|paper|"
+                          r"cardboard)|that\s+(?:is\s+(?:mine|hers|his|"
+                          r"theirs|yours|ours)|belongs\s+to\s+[a-z]+))\b",
+                          s):
             return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)

@@ -45,6 +45,14 @@ def test_possessive_material_target_plans_nothing():
         "Kick my ball.",
         "Find the metal ball.",
         "Put the wooden block in the box.",
+        "Pick up Alice's block.",
+        "Kick Alice's ball.",
+        "Pick up the block made of wood.",
+        "Pick up the red block made of plastic.",
+        "Pick up the block that is mine.",
+        "Pick up the ball that belongs to Alice.",
+        "Pick up my own red block.",
+        "Pick up her own block.",
     ):
         assert _plan(text) == [], text
 
