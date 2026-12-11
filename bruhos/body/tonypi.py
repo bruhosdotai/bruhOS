@@ -43,6 +43,7 @@ class TonyPiBody(Body):
         self.action_path = body.get("action_path")
         self._lock = threading.Lock()
         self._halted = threading.Event()
+        self._closed = threading.Event()
         self.frame = 0
         self.holding: str | None = None
         self._last_seen: dict[str, Any] = {}
@@ -69,6 +70,10 @@ class TonyPiBody(Body):
                                imu.get("fall_deg", 55.0), imu.get("forward_sign", 1))
 
     def observe(self) -> Observation:
+        if self._closed.is_set():
+            # The camera/IMU are released; falling through would report an
+            # empty scene and an upright IMU that were never measured.
+            raise RuntimeError("TonyPi body is closed; sensors are released")
         self.frame += 1
         objects, line = [], LineReading()
         if self.cap is not None:
@@ -110,6 +115,7 @@ class TonyPiBody(Body):
         self._halted.clear()
 
     def close(self) -> None:
+        self._closed.set()
         if self.cap is not None:
             self.cap.release()
         if self.imu:
