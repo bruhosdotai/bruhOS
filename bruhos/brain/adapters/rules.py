@@ -50,7 +50,7 @@ class RulesPlanner(Planner):
             return []
         if re.search(r"\b(never mind|forget about|forget|ignore|disregard)\s+"
                      r"(that instruction to\s+|that\s+|the\s+|about the\s+)?"
-                     r"(wave|kick|follow|drop|release|grab|pick|walk|look|stand)\b", s):
+                     r"(wave|kick|follow|drop|release|grab|pick|walk|look|stand|put|place|bring|move|carry|throw)\b", s):
             return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)

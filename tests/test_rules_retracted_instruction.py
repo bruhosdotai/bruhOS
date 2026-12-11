@@ -16,6 +16,9 @@ def _plan(text):
     "Ignore that instruction to kick the ball.",
     "Disregard the wave.",
     "Scratch that, forget the kick.",
+    "Ignore that instruction to put the red block in the box.",
+    "Ignore that instruction to bring the red block to the box.",
+    "Ignore that instruction to throw the red block in the box.",
 ])
 def test_retracted_instruction_plans_nothing(text):
     assert _plan(text) == []
@@ -26,6 +29,7 @@ def test_retracted_instruction_plans_nothing(text):
     ("Kick the ball.", ["walk_toward", "kick"]),
     ("Forget the ball and wave.", ["wave"]),
     ("Stop.", ["stop"]),
+    ("Put the red block in the box.", ["detect", "walk_toward", "grab", "walk_toward", "release"]),
 ])
 def test_unretracted_instruction_unchanged(text, want):
     assert _plan(text) == want
