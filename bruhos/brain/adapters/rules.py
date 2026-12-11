@@ -40,6 +40,25 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A comparative target ("the bigger block", "the block that
+        # is heavier than the red block") cannot be expressed in the
+        # colour+noun catalog: the comparative would be dropped and
+        # find() would resolve the remainder to the nearest match
+        # (or, in the relative-clause form, the comparison object
+        # itself). The planner cannot rank objects, so plan nothing.
+        # ("nearest" is not matched: nearest is what find() already
+        # resolves to.) A stop above still halts immediately.
+        if re.search(
+            r"\b(bigger|larger|smaller|heavier|lighter|taller|shorter|"
+            r"longer|wider|narrower|thicker|thinner)\s+(?:\w+\s+)?"
+            r"(block|cube|brick|ball|box|bin|basket|one)\b"
+            r"|\b(block|cube|brick|ball|box|bin|basket)\s+that is\s+"
+            r"(bigger|larger|smaller|heavier|lighter|taller|shorter|"
+            r"longer|wider|narrower|thicker|thinner)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
