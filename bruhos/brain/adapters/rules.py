@@ -44,7 +44,8 @@ class RulesPlanner(Planner):
         # (Wanting the robot itself to act is open #504, a speaker
         # statement is open #495, and a stop above still halts.)
         if re.search(r"^\s*(?:(?:hey|hi|hello|so|well|please|robot)\s+)*"
-                     r"(?:do you (?:want|wish)|would you like)\s+"
+                     r"(?:do you (?:really\s+|actually\s+)?(?:want|wish)"
+                     r"|would you (?:please\s+|really\s+)?like)\s+"
                      r"(?:me|us|him|her|them)\s+to\b", s):
             return []
 

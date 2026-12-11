@@ -37,6 +37,9 @@ def test_want_me_to_question_plans_nothing():
         "Hey, do you want me to wave?",
         "Would you like us to wave?",
         "Do you want him to wave?",
+        "Do you really want me to wave?",
+        "Would you please like me to wave?",
+        "Do you actually wish me to stand up?",
     ):
         assert _plan(text) == [], text
 
