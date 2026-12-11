@@ -54,6 +54,26 @@ def test_huge_int_from_float_is_rejected():
         validate(SkillCall("follow_line", {"steps": float("inf")}))
 
 
+@pytest.mark.parametrize("skill,args", [
+    ("follow_line", {"steps": True}),
+    ("walk_toward", {"target": "box", "stop_distance_m": True}),
+    ("follow_line", {"steps": -5}),
+    ("follow_line", {"steps": 0}),
+    ("walk_toward", {"target": "box", "stop_distance_m": -1}),
+    ("follow_line", {"steps": 1.9}),
+])
+def test_bool_negative_and_fractional_numbers_are_rejected(skill, args):
+    with pytest.raises(SkillError):
+        validate(SkillCall(skill, args))
+
+
+def test_valid_numeric_args_still_pass():
+    assert validate(SkillCall("follow_line", {"steps": 5})).args["steps"] == 5
+    assert validate(SkillCall("follow_line", {"steps": 5.0})).args["steps"] == 5
+    out = validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": 0}))
+    assert out.args["stop_distance_m"] == 0.0
+
+
 def test_espeak_text_never_becomes_an_option(monkeypatch):
     calls = []
     monkeypatch.setattr(speech.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
