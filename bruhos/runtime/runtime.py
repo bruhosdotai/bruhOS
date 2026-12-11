@@ -69,7 +69,8 @@ class Runtime:
                              outcome=outcome.to_dict(), obs_before=before.to_dict(),
                              obs_after=after.to_dict() if after else None))
 
-    def _plan(self, ep: Episode, obs: Observation, history: list[dict[str, Any]] | None) -> list[SkillCall] | None:
+    def _plan(self, ep: Episode, obs: Observation, history: list[dict[str, Any]] | None,
+              commit: bool = True) -> list[SkillCall] | None:
         try:
             raw = (self.brain.replan(ep.instruction, obs, CATALOG, history) if history
                    else self.brain.plan(ep.instruction, obs, CATALOG))
@@ -83,16 +84,34 @@ class Runtime:
             log.exception("brain failed")
             ep.end_reason = f"brain error: {e}"
             return None
-        ep.plan.extend(c.to_dict() for c in plan)
+        if commit:
+            ep.plan.extend(c.to_dict() for c in plan)
         return plan
 
     def _run(self, ep: Episode) -> None:
         obs = self.body.observe()
-        if obs.imu.fallen:
+        plan = None
+        if obs.imu.fallen and not self._stop.is_set():
+            # Ask the brain before moving: a plan that starts with `stop` must halt
+            # where the robot lies, not stand it up first. Any other plan still
+            # recovers first and is then re-planned from the standing observation,
+            # so the peeked plan is not committed to the trace.
+            peek = self._plan(ep, obs, None, commit=False)
+            if peek is None:
+                return
+            if peek and peek[0].skill == "stop":
+                ep.plan.extend(c.to_dict() for c in peek)
+                plan = peek
+            else:
+                obs = self._recover(ep, obs)
+                if obs is None:
+                    return
+        elif obs.imu.fallen:
             obs = self._recover(ep, obs)
             if obs is None:
                 return
-        plan = self._plan(ep, obs, None)
+        if plan is None:
+            plan = self._plan(ep, obs, None)
         if plan is None:
             return
         if not plan:
