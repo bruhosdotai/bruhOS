@@ -27,6 +27,25 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_UNTIL = re.compile(r"\buntil\b")
+_LEADING_STOP = re.compile(r"^\s*(?:please\s+)?(?:stop|halt|freeze)\b")
+
+
+def _has_until_condition(instruction: str) -> bool:
+    """An "until ..." termination condition: "wave until I say stop",
+    "follow the line until you reach the box".
+
+    No skill takes a termination condition and the planner cannot
+    watch for one, so the condition was dropped: a stop word inside
+    the until-clause made the robot halt instead of acting at all,
+    and other actions ran one fixed-length primitive and reported
+    success. An until-instruction gets no plan. A leading stop
+    ("stop until I tell you to move") is a halt now and is not
+    matched, so this guard runs before the stop branch.
+    """
+    text = instruction.lower()
+    return bool(_UNTIL.search(text)) and not _LEADING_STOP.search(text)
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -35,6 +54,8 @@ class RulesPlanner(Planner):
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
+        if _has_until_condition(instruction):
+            return []
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
