@@ -37,6 +37,18 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A relay to a named person ("tell Alice to wave", "ask Bob
+        # where the red block is") instructs someone else, not this
+        # robot; the verb branches below would drop the relay and
+        # the name and perform the embedded action themselves. No
+        # skill relays a message, so plan nothing. (The pronoun
+        # relay "tell him to wave" is open #447; asking the robot
+        # itself stays planned, and a stop above still halts.)
+        if re.search(r"^\s*(?:please\s+)?(?:tell|ask|remind)\s+"
+                     r"(?!me\b|us\b|him\b|her\b|them\b|you\b|the\b|a\b|an\b)"
+                     r"[a-z]+\s+(?:to|hello|hi|where|if|whether)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
