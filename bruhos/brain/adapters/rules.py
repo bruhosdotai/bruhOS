@@ -40,6 +40,19 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An ability/permission question ("are you able to wave",
+        # "may I pick up the red block") asks about the action; no
+        # skill answers it, so plan nothing rather than performing
+        # the action named. A polite request ("can you wave") and
+        # permission granted to the robot ("you may wave") are not
+        # matched. A stop above still halts immediately.
+        if re.search(
+            r"^\s*(are you able to|are you allowed to|"
+            r"is it possible for you to|may i|can i|am i allowed to)\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
