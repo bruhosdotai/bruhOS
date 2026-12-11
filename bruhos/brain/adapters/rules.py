@@ -27,6 +27,23 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_FRACTIONAL_WAY = re.compile(
+    r"\b(?:halfway|partway|half\s+way|part\s+way)\b"
+    r"|\b(?:half|a\s+quarter|three\s+quarters)\s+of\s+the\s+way\b")
+
+
+def _is_fractional_approach(instruction: str) -> bool:
+    """A fractional approach: "walk halfway to the red block",
+    "go partway toward the box".
+
+    The fraction was dropped and walk_toward planned a full
+    approach, arriving at the target the speaker told the robot
+    to stop short of and reporting success. "Halfway" cannot be
+    turned into a stop distance without knowing how far the
+    target is, so a fractional approach gets no plan.
+    """
+    return bool(_FRACTIONAL_WAY.search(instruction.lower()))
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +56,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_fractional_approach(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
