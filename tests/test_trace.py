@@ -1,7 +1,11 @@
+import urllib.request
+
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
-from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
+from bruhos.trace import (ChainSink, IpfsSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
 
 
@@ -47,3 +51,42 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+class _FakeKuboResponse:
+    """Minimal urlopen stand-in: read(n) returns at most n bytes, like a real response."""
+
+    def __init__(self, data: bytes):
+        self._data = data
+
+    def read(self, n=-1):
+        return self._data if n < 0 else self._data[:n]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _fake_urlopen(data: bytes):
+    def fake(req, timeout=None):
+        return _FakeKuboResponse(data)
+    return fake
+
+
+def test_ipfs_sink_accepts_normal_kubo_reply(monkeypatch):
+    # Control case: a tiny Kubo `add` reply still yields its CID (issue #392).
+    monkeypatch.setattr(urllib.request, "urlopen",
+                        _fake_urlopen(b'{"Hash": "bafytest", "Name": "ep.json", "Bytes": 1}'))
+    assert IpfsSink().emit(_episode()) == {"cid": "bafytest"}
+
+
+def test_ipfs_sink_rejects_oversized_kubo_reply(monkeypatch):
+    # A broken or hostile Kubo endpoint must not stream unbounded bytes into the
+    # robot process's RAM; the sink fails with ValueError instead (issue #392).
+    # 1 MiB cap, mirroring the brain transport's MAX_RESPONSE_BYTES guard.
+    padded = b'{"Hash": "bafytest"}' + b" " * ((1 << 20) + 2)
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen(padded))
+    with pytest.raises(ValueError, match="larger than"):
+        IpfsSink().emit(_episode())

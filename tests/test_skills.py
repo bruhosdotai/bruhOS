@@ -37,6 +37,21 @@ def test_shorthand_parse():
     assert parse_call("detect", pos) == SkillCall("detect", {})
 
 
+def test_from_dict_rejects_unknown_top_level_keys():
+    # A brain-plan dict with an argument hoisted to the top level -- or a typo'd
+    # key -- must fail loudly instead of silently running on defaults (issue #350).
+    with pytest.raises(ValueError, match="unknown keys"):
+        SkillCall.from_dict({"skill": "kick", "args": {}, "foot": "left"})
+    with pytest.raises(ValueError, match="unknown keys"):
+        SkillCall.from_dict({"skill": "grab", "arg": {"target": "box"}})
+
+
+def test_from_dict_round_trip_still_works():
+    call = SkillCall("kick", {"foot": "left"})
+    assert SkillCall.from_dict(call.to_dict()) == call
+    assert SkillCall.from_dict({"skill": "kick", "args": {"foot": "left"}}) == call
+
+
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")

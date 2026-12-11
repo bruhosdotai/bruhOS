@@ -28,6 +28,9 @@ class SkillCall:
     def from_dict(cls, d: dict[str, Any]) -> "SkillCall":
         if not isinstance(d, dict) or not isinstance(d.get("skill"), str):
             raise ValueError(f"not a skill call: {d!r}")
+        unknown = sorted(set(d) - {"skill", "args"})
+        if unknown:
+            raise ValueError(f"unknown keys in skill call: {unknown}")
         args = d.get("args") or {}
         if not isinstance(args, dict):
             raise ValueError(f"args must be an object: {d!r}")
