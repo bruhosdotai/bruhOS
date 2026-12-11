@@ -58,6 +58,19 @@ def test_openai_request_shape():
     assert payload["response_format"] == {"type": "json_object"}
 
 
+@pytest.mark.parametrize("base_url, want", [
+    ("https://api.example.com/v1?api-version=2024-10-21",
+     "https://api.example.com/v1/chat/completions?api-version=2024-10-21"),
+    ("https://api.example.com/v1#frag", "https://api.example.com/v1/chat/completions"),
+    (" https://api.example.com/v1/ ", "https://api.example.com/v1/chat/completions"),
+])
+def test_openai_base_url_query_and_fragment(base_url, want):
+    cap = []
+    OpenAICompatPlanner(base_url=base_url, model="m", api_key="k", transport=fake_chat(cap)).plan(
+        "Wave.", SimBody().observe(), [])
+    assert cap[0][0] == want
+
+
 def test_qwen_vl_attaches_frame():
     cap = []
     QwenVLPlanner(transport=fake_chat(cap), frame_provider=lambda: b"\xff\xd8jpeg").plan("Wave.", SimBody().observe(), [])
