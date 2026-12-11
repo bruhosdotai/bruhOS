@@ -27,6 +27,65 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_INTENTS = (
+    ("delivery", r"\b(?:put|place|drop|bring|move|carry|throw)\b.*"
+                 r"\b(?:in|into|inside|to)\s+(?:the\s+)?(?:box|bin|basket)\b"),
+    ("kick", r"\bkick\b"),
+    ("follow", r"\bfollow\b"),
+    ("wave", r"\b(?:wave|hello|greet)\b|\bsay hi\b"),
+    ("release", r"\b(?:drop|release)\b|\blet go\b"),
+    ("pickup", r"\bpick\b.*\bup\b|\b(?:grab|take|get|hold)\b"),
+    ("walk", r"\b(?:walk|go|come|approach|move)\b"),
+    ("look", r"\b(?:look|face|turn)\b"),
+    ("find", r"\b(?:find|where|locate|search|detect|see)\b"),
+)
+
+
+def _intent(clause: str) -> str | None:
+    return next((name for name, pat in _INTENTS if re.search(pat, clause)), None)
+
+
+def _is_compound(s: str) -> bool:
+    """Two actions joined by "and"/"then" that no single branch covers.
+
+    The planner matches one intent branch, so "wave and then pick up
+    the red block" planned only the wave (and "pick up the red block
+    and then wave" also planned only the wave, the wave branch running
+    first) and the episode reported success with half the instruction
+    dropped. Sequences a branch already covers in full are not
+    compound here: walk-to + pick-up is the pickup plan, pick-up +
+    put-in-box is the delivery plan, and find/look + walk is covered
+    by walk_toward's own scan. A split "pick it up" is not covered --
+    the pickup branch matches only the literal "pick up".
+    """
+    parts = re.split(r"\b(and then|then|and)\b", s)
+    clauses = [(parts[i], parts[i - 1] if i else "")
+               for i in range(0, len(parts), 2)]
+    for (first, _), (second, joiner) in zip(clauses, clauses[1:]):
+        a, b = _intent(first), _intent(second)
+        if a is None:
+            continue
+        if b is None:
+            # Elliptical second half: "walk to the red block and then
+            # to the blue block" -- a new target with no verb.
+            if "then" in joiner and _target(second) not in (None, _target(first)):
+                return True
+            continue
+        if a == b:
+            if _target(first) and _target(second) \
+                    and _target(first) != _target(second):
+                return True
+            continue
+        if (a, b) in (("walk", "pickup"), ("find", "pickup")) \
+                and not re.search(r"\bpick\s+(?:it|that|them)\s+up\b", second):
+            continue
+        if (a, b) in (("pickup", "delivery"), ("find", "walk"),
+                      ("look", "walk")):
+            continue
+        return True
+    return False
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +98,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_compound(s):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
