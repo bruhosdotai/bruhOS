@@ -137,6 +137,8 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("grab", "Close the hand on the object in reach."))
 def grab(ctx: SkillContext, args: dict) -> Outcome:
+    if (f := _fallen(ctx.body.observe())):
+        return f
     if not ctx.body.act("grab"):
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")
@@ -146,6 +148,8 @@ def grab(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("release", "Open the hand."))
 def release(ctx: SkillContext, args: dict) -> Outcome:
+    if (f := _fallen(ctx.body.observe())):
+        return f
     before = ctx.body.observe().holding
     if not ctx.body.act("release"):
         obs = ctx.body.observe()
@@ -156,6 +160,8 @@ def release(ctx: SkillContext, args: dict) -> Outcome:
 @skill(SkillSpec("kick", "Kick with the given foot.",
                  {"foot": Arg(str, default="right", choices=("left", "right"))}, positional="foot"))
 def kick(ctx: SkillContext, args: dict) -> Outcome:
+    if (f := _fallen(ctx.body.observe())):
+        return f
     ctx.body.act(f"kick_{args['foot']}")
     obs = ctx.body.observe()
     return _fallen(obs) or Outcome(Status.OK, f"kicked {args['foot']}")
@@ -163,6 +169,8 @@ def kick(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("wave", "Wave hello."))
 def wave(ctx: SkillContext, args: dict) -> Outcome:
+    if (f := _fallen(ctx.body.observe())):
+        return f
     ctx.body.act("wave")
     obs = ctx.body.observe()
     return _fallen(obs) or Outcome(Status.OK, "waved")
