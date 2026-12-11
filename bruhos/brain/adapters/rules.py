@@ -40,6 +40,21 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A possessive/material/shape/identity qualifier ("my block",
+        # "the wooden block", "the same block") cannot be expressed
+        # in the colour+noun catalog target: it would be dropped and
+        # Observation.find would resolve the remainder to the nearest
+        # match, so the robot grabs someone else's block, or one of
+        # the wrong material, and reports success. No plan is the
+        # honest answer. (Size/pattern/shade adjectives are open
+        # #439; box destinations are not guarded here.)
+        if re.search(r"\b(?:my|his|her|their|your|our|wooden|metal|plastic|"
+                     r"glass|rubber|paper|cardboard|round|square|triangular|"
+                     r"favorite|favourite|same)"
+                     r"\s+(?:(?:red|blue|green|yellow|black|white|orange|"
+                     r"purple)\s+)?(?:block|cube|brick|ball)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
