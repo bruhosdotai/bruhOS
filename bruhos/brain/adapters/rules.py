@@ -37,6 +37,21 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # An instrument phrase can name a tool ("pick up the block
+        # with a spoon", "kick the ball with a stick"); no skill
+        # takes a tool argument and the robot holds no such tool,
+        # so the branches below would perform the action bare-
+        # handed/footed and report success. Plan nothing. (A wrong
+        # body part is open #494; the correct body part and a stop
+        # above are unchanged.)
+        if re.search(r"\b(?:with|using)\s+"
+                     r"(?:a\s+|an\s+|the\s+|my\s+|your\s+|his\s+|her\s+|"
+                     r"their\s+|our\s+)?"
+                     r"(?:spoons?|tongs|chopsticks|sticks?|forks?|knives|"
+                     r"knife|shovels?|nets?|magnets?|hooks?|ropes?|"
+                     r"strings?|ladles?|scoops?)\b", s):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
