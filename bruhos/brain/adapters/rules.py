@@ -27,6 +27,24 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+_PRETEND = re.compile(
+    r"\bpretend\s+(?:to|you|that)\b"
+    r"|^\s*(?:please\s+)?(?:fake|mime)\b"
+    r"|\bact\s+like\b")
+
+
+def _is_pretend(instruction: str) -> bool:
+    """A request to simulate, not perform: "pretend to wave",
+    "pretend to pick up the red block", "fake a wave".
+
+    The planner matches the action verb wherever it appears, so a
+    simulation request was performed for real and reported success.
+    The speaker explicitly did not ask for the action, so it gets
+    no plan. "Fake" describing the object ("the fake red block")
+    is not matched: only a sentence-initial fake/mime counts.
+    """
+    return bool(_PRETEND.search(instruction.lower()))
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
@@ -39,6 +57,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _is_pretend(instruction):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
