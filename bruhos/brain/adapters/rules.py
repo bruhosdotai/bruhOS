@@ -37,7 +37,11 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
-        if has("stand up", "get up", "get back up"):
+        # "Get closer/near/to X" moves the robot, it does not pick X up: the
+        # bare "get" below is a pickup verb only when an object follows it.
+        locative_get = re.search(
+            r"\bget (?:up )?(?:closer|close|near|next to|beside|in front of|behind|over to|to)\b", s)
+        if has("stand up", "get up", "get back up") and not locative_get:
             return [_c("stand_up")]
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
@@ -63,9 +67,10 @@ class RulesPlanner(Planner):
             return [_c("release")]
 
         obj = _target(s)
-        if has("pick up", "grab", "take", "get", "hold") and obj:
+        if has("pick up", "grab", "take", "get", "hold") and obj \
+                and not (locative_get and not has("grab", "pick up")):
             return [_c("walk_toward", target=obj), _c("grab")]
-        if has("walk", "go", "come", "approach", "move") and obj:
+        if (has("walk", "go", "come", "approach", "move") or locative_get) and obj:
             return [_c("walk_toward", target=obj)]
         if has("look", "face", "turn") and obj:
             return [_c("look_at", target=obj)]
