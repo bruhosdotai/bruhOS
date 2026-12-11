@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A which/should-I choice question asks the robot to decide
+        # or advise; no skill answers it, so plan nothing rather
+        # than executing the first option named. A polite request
+        # ("can you wave"), a where-question, and a choice left to
+        # the robot are not matched. A stop above still halts.
+        if re.search(
+            r"^\s*(?:which|should i|who should)\b|\btell me which\b",
+            s,
+        ):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
