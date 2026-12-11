@@ -37,6 +37,21 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A cessation ("wave no more", "no longer wave") calls an
+        # action off; the verb branches below would perform it and
+        # certify success. Plan a stop, as "stop waving" already
+        # does. (A prohibition is open #354, a cancelled requirement
+        # is open #467; "no more than" is a count limit, not a
+        # cessation, and a plain instruction is unchanged.)
+        if re.search(
+            r"\b(?:wave|kick|drop|greet|follow|stand up)\b[^?]*"
+            r"\bno\s+(?:more|longer)\b(?!\s+than\b)"
+            r"|^\s*no\s+longer\s+(?:wave|kick|drop|greet|follow|stand up)\b"
+            r"|\bno\s+more\s+(?:waving|kicking|dropping|greeting|"
+            r"following|standing up)\b",
+            s,
+        ):
+            return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
