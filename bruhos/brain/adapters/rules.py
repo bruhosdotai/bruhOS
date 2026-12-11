@@ -51,7 +51,13 @@ class RulesPlanner(Planner):
                     _c("walk_toward", target="box"), _c("release")]
 
         if has("kick"):
-            foot = "left" if has("left") else "right"
+            # A named foot wins over a direction: "right foot to the left" kicks right-footed.
+            if " left foot " in s:
+                foot = "left"
+            elif " right foot " in s:
+                foot = "right"
+            else:
+                foot = "left" if has("left") else "right"
             if has("ball"):
                 return [_c("walk_toward", target=_target(s) or "ball", stop_distance_m=0.12), _c("kick", foot=foot)]
             return [_c("kick", foot=foot)]

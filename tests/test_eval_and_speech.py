@@ -5,6 +5,7 @@ import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.eval import load_prompts, run_eval
+from bruhos.schemas import Observation
 from bruhos.speech import SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,3 +45,16 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("instruction,foot", [
+    ("Kick the ball with your right foot to the left.", "right"),
+    ("Kick the ball with your left foot to the right.", "left"),
+    ("Kick the ball with your left foot.", "left"),
+    ("Kick the ball to the left.", "left"),
+    ("Kick the ball.", "right"),
+])
+def test_kick_direction_does_not_override_the_named_foot(instruction, foot):
+    plan = RulesPlanner().plan(instruction, Observation(0, 0), [])
+    assert plan[-1].skill == "kick"
+    assert plan[-1].args["foot"] == foot
