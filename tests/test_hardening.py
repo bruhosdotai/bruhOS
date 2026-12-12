@@ -123,3 +123,12 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+def test_zero_and_bool_follow_line_steps_are_rejected():
+    for bad in (0, True):
+        with pytest.raises(SkillError):
+            validate(SkillCall("follow_line", {"steps": bad}))
+
+
+
+
