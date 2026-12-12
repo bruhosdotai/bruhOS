@@ -127,10 +127,10 @@ def test_fenced_json_parses():
     ("Find the basket containing a blue ball.", ["detect(target=box)"]),
     ("Look at the box that has a ball in it.", ["look_at(target=box)"]),
     ("Walk to the bin holding the green cube.", ["walk_toward(target=box)"]),
-    ("Grab the red block in the box.", ["walk_toward(target=red_block)", "grab"]),
+    ("Grab the red block in the box.", ["walk_toward(target=red_block)", "grab()"]),
     ("Walk to the red box.", ["walk_toward(target=red_box)"]),
     ("Walk to the box.", ["walk_toward(target=box)"]),
-    ("Grab the blue block.", ["walk_toward(target=blue_block)", "grab"]),
+    ("Grab the blue block.", ["walk_toward(target=blue_block)", "grab()"]),
 ])
 def test_rules_container_is_the_target_not_its_contents(instruction, plan):
     calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
