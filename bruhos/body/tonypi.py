@@ -103,8 +103,20 @@ class TonyPiBody(Body):
         stop = getattr(self.agc, "stopAction", None) or getattr(self.agc, "stop_action_group", None)
         if stop:
             stop()
-        if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+        stand = self.actions.get("stand")
+        if stand:
+            threading.Thread(target=self._stand_after_halt, args=(stand,), daemon=True).start()
+
+    def _stand_after_halt(self, stand: str) -> None:
+        # Serialize with act(): the stand group must not enter the SDK while a
+        # primitive that halt() interrupted is still inside runActionGroup.
+        with self._lock:
+            # If resume() ran while this thread waited for the lock, the
+            # queued stand is stale: skip it instead of undoing whatever
+            # primitive runs next.
+            if not self._halted.is_set():
+                return
+            self.agc.runActionGroup(stand)
 
     def resume(self) -> None:
         self._halted.clear()
