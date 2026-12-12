@@ -9,6 +9,16 @@ from .base import IntegrationError, Planner, parse_plan
 
 def make_planner(name: str, **cfg: Any) -> Planner:
     if name == "rules":
+        if cfg:
+            # RulesPlanner takes no settings. Silently dropping them meant a
+            # config like [brain] name="rules" + base_url=... (e.g. the
+            # commented lfm3_omni example in configs/tonypi.toml with only
+            # base_url uncommented) ran the offline rules brain while the
+            # operator believed a model endpoint was in use. Every other
+            # planner rejects unknown keys via its __init__ signature;
+            # raise the same TypeError here so callers report it uniformly.
+            raise TypeError(
+                "rules planner takes no settings, got: " + ", ".join(sorted(cfg)))
         from .adapters.rules import RulesPlanner
         return RulesPlanner()
     if name == "openai":
