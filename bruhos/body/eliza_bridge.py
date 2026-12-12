@@ -19,7 +19,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from bruhos._net import require_secure
+from bruhos._net import parse_allow_insecure, require_secure
 from bruhos.body.base import PRIMITIVES, Body
 from bruhos.schemas import Detection, Imu, Observation
 
@@ -59,7 +59,9 @@ class ElizaBridgeBody(Body):
         self.timeout = float(body.get("timeout_s", 5.0))
         self.fall_deg = float(body.get("fall_deg", 55.0))
         self.forward_sign = int(body.get("forward_sign", 1))
-        self.allow_insecure = bool(body.get("allow_insecure", False))
+        # Not bool(...): bool("false") is True and would send the bridge
+        # token in cleartext. Reject non-bool values at load, before connect.
+        self.allow_insecure = parse_allow_insecure(body.get("allow_insecure", False))
         walk = cfg.get("walk", {})
         self.walk = {
             "speed": int(walk.get("speed", 2)),
@@ -222,3 +224,4 @@ class ElizaBridgeBody(Body):
     def close(self) -> None:
         self._closed.set()
         self.ws.close()
+    
