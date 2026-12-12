@@ -105,10 +105,12 @@ class ElizaBridgeBody(Body):
                 if not isinstance(msg, dict):
                     continue
                 if msg.get("type") == "response":
-                    slot = self._pending.get(msg.get("request_id", ""))
-                    if slot:
-                        slot[1].append(msg)
-                        slot[0].set()
+                    request_id = msg.get("request_id", "")
+                    if isinstance(request_id, str):
+                        slot = self._pending.get(request_id)
+                        if slot:
+                            slot[1].append(msg)
+                            slot[0].set()
                     continue
                 event, data = msg.get("event"), msg.get("data", {})
                 if not isinstance(data, dict):
