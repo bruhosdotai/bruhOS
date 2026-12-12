@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from bruhos.schemas import Observation, Outcome, Status
 
 from .registry import Arg, SkillContext, SkillSpec, skill
@@ -107,6 +109,8 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
             if err:
                 return err
             continue
+        if d.distance_m is not None and not (math.isfinite(d.distance_m) and d.distance_m >= 0):
+            return Outcome(Status.FAILED, f"no usable range to {d.name}")
         if d.distance_m is not None and d.distance_m <= stop_at:
             return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
