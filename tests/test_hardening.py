@@ -65,14 +65,17 @@ def test_espeak_text_never_becomes_an_option(monkeypatch):
     assert kw["input"] == b"-w/home/pi/.bashrc hello"
 
 
-@pytest.mark.parametrize("url", ["http://203.0.113.9/v1", "http://example.com/v1", "http://192.168.1.50:8000/v1"])
+@pytest.mark.parametrize("url", ["http://203.0.113.9/v1", "http://example.com/v1", "http://192.168.1.50:8000/v1",
+                                 "http://128.1/v1", "http://127.16777216/v1", "http://0127.1/v1"])
 def test_real_api_key_is_never_sent_over_plain_http(url):
     with pytest.raises(ValueError, match="cleartext"):
         OpenAICompatPlanner(base_url=url, api_key="sk-real")
 
 
 @pytest.mark.parametrize("url", ["https://api.openai.com/v1", "http://127.0.0.1:8000/v1", "http://localhost:8080/v1",
-                                 "http://[::1]:8080/v1"])
+                                 "http://[::1]:8080/v1", "http://127.1:8000/v1", "http://127.0.1:8000/v1",
+                                 "http://127.16777215:8000/v1", "http://127.65536:8000/v1",
+                                 "http://127.0.257:8000/v1"])
 def test_api_key_allowed_over_tls_or_loopback(url):
     OpenAICompatPlanner(base_url=url, api_key="sk-real")
 
