@@ -117,3 +117,17 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+@pytest.mark.parametrize("make", [
+    lambda bad: OpenAICompatPlanner(transport=bad),
+    lambda bad: QwenVLPlanner(transport=bad),
+    lambda bad: QwenVLPlanner(frame_provider=bad),
+    lambda bad: LFM3OmniPlanner(frame_provider=bad),
+    lambda bad: LeRobotPolicyPlanner(transport=bad),
+    lambda bad: GR00TS2Planner(reasoner=bad),
+    lambda bad: GR00TS2Planner(frame_provider=bad),
+])
+@pytest.mark.parametrize("bad", ["server", 0, False, 123])
+def test_planner_rejects_non_callable_hooks(make, bad):
+    with pytest.raises(ValueError, match="must be callable or None"):
+        make(bad)
