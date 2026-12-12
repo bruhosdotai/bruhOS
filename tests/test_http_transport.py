@@ -2,6 +2,7 @@
 
 import json
 import threading
+import time
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -113,3 +114,37 @@ def test_planner_with_default_transport_does_not_leak(servers):
     with pytest.raises(urllib.error.HTTPError):
         planner.plan("Wave.", SimBody().observe(), [])
     assert other.requests == []
+
+
+def test_trickling_body_cannot_outlive_the_timeout():
+    # Each gap between bytes is shorter than the timeout, so a per-recv socket
+    # timeout never fires; only a deadline for the whole call bounds this.
+    class Trickle(BaseHTTPRequestHandler):
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            self.rfile.read(n)
+            self.send_response(200)
+            self.send_header("Content-Length", "20")
+            self.end_headers()
+            try:
+                for _ in range(20):
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                    time.sleep(0.1)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+        def log_message(self, *a):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Trickle)
+    threading.Thread(target=httpd.serve_forever, args=(0.02,), daemon=True).start()
+    try:
+        start = time.monotonic()
+        with pytest.raises(TimeoutError):
+            http_post(f"http://127.0.0.1:{httpd.server_address[1]}/v1/chat/completions",
+                      {"Content-Type": "application/json"}, b"{}", 0.5)
+        assert time.monotonic() - start < 1.5
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
