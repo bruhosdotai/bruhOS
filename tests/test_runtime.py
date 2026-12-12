@@ -3,8 +3,9 @@ import time
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
-from bruhos.runtime import Runtime
-from bruhos.schemas import SkillCall
+from bruhos.runtime import Runtime, RuntimeConfig
+import bruhos.runtime.runtime as runtime_module
+from bruhos.schemas import Outcome, SkillCall, Status
 from bruhos.sim.kinematic import SimBody, World
 from bruhos.trace import Sink, SinkDispatcher
 
@@ -17,6 +18,21 @@ class FixedPlanner(Planner):
 
     def plan(self, instruction, obs, catalog):
         return list(self._plan)
+
+
+def test_rejected_skill_outcome_is_not_episode_success(monkeypatch):
+    outcomes = iter([Outcome(Status.REJECTED, "refused"), Outcome(Status.OK, "waved")])
+    calls = []
+
+    def fake_run_skill(ctx, call):
+        calls.append(call.skill)
+        return next(outcomes)
+
+    monkeypatch.setattr(runtime_module, "run_skill", fake_run_skill)
+    ep = Runtime(SimBody(), FixedPlanner([SkillCall("wave"), SkillCall("wave")]), config=RuntimeConfig(max_replans=0)).run("Wave twice.")
+    assert not ep.success
+    assert ep.end_reason == "wave rejected: refused"
+    assert calls == ["wave"]
 
 
 def test_put_red_in_box():
