@@ -40,3 +40,18 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+def test_detection_matches_noun_synonyms():
+    from bruhos.schemas import Detection
+
+    # Sim naming vs instruction nouns, and bridge-entity naming vs the
+    # canonical target the rules planner emits, resolve to the same object.
+    assert Detection("block", "green").matches("green_cube")
+    assert Detection("cube", "green").matches("green_block")
+    assert Detection("brick", "red").matches("red_block")
+    assert Detection("box").matches("basket")
+    assert Detection("basket").matches("box")
+    assert Detection("bin").matches("box")
+    assert not Detection("block", "green").matches("green_box")
+    assert not Detection("cube", "green").matches("red_cube")
