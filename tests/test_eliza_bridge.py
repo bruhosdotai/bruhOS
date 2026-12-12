@@ -156,6 +156,11 @@ def test_runtime_runs_on_bridge(bridge):
     {"speed": 0},
     {"speed": 2.5},
     {"speed": True},
+    {"turn_s": 0.0},               # turn would report success without turning
+    {"turn_s": -1.0},
+    {"turn_s": float("inf")},      # turn would never finish on its own
+    {"forward_s": 0.0},
+    {"forward_s": float("nan")},
 ])
 def test_walk_config_that_cannot_move_as_commanded_is_rejected(bridge, walk):
     with pytest.raises(ValueError, match=r"\[walk\]"):
