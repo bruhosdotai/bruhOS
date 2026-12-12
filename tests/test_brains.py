@@ -117,3 +117,15 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_rules_plans_a_delivery_onto_the_box():
+    planner = make_planner("rules")
+    obs = SimBody().observe()
+    for instruction in ("Put the red block onto the box.",
+                        "Place the green cube on top of the box.",
+                        "Put the red block on the box."):
+        plan = planner.plan(instruction, obs, [])
+        assert [c.skill for c in plan] == ["detect", "walk_toward", "grab", "walk_toward", "release"], instruction
+        assert plan[-2].args["target"] == "box"
+    assert planner.plan("Put the red block on the table.", obs, []) == []
