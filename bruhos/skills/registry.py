@@ -80,10 +80,11 @@ def validate(call: SkillCall) -> SkillCall:
         if k not in call.args:
             if a.required:
                 raise SkillError(f"{call.skill}: missing required arg {k!r}")
-            if a.default is not None:
-                out[k] = a.default
-            continue
-        v = call.args[k]
+            if a.default is None:
+                continue
+            v = a.default
+        else:
+            v = call.args[k]
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
