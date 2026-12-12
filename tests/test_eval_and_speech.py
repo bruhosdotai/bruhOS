@@ -29,6 +29,25 @@ def test_recovery_reported_separately():
     assert 0 <= s["completion_rate"] <= 1
 
 
+def test_eval_cli_fails_when_a_prompt_fails(monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    import bruhos.eval as eval_mod
+    from bruhos.cli import main
+
+    failing = SimpleNamespace(
+        results=[SimpleNamespace(text="wave", passed=False, end_reason="no plan",
+                                 plan=[], falls=0, failed_checks=["success"])],
+        summary=lambda: {"completion_rate": 0.0})
+    monkeypatch.setattr(eval_mod, "run_eval", lambda *a, **k: failing)
+    assert main(["eval"]) == 1
+    passing = SimpleNamespace(
+        results=[SimpleNamespace(text="wave", passed=True, end_reason="completed",
+                                 plan=["wave"], falls=0, failed_checks=[])],
+        summary=lambda: {"completion_rate": 1.0})
+    monkeypatch.setattr(eval_mod, "run_eval", lambda *a, **k: passing)
+    assert main(["eval"]) == 0
+
 def test_english_is_default():
     assert SpeechConfig().language == "en"
 
