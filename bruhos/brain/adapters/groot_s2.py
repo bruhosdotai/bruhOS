@@ -36,5 +36,5 @@ class GR00TS2Planner(Planner):
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
         if self.reasoner is None:
             raise NotImplementedError("GR00T S2 adapter is a stub in v0.1: pass reasoner=... (see module docstring)")
-        frame = self.frame_provider() if self.frame_provider else None
+        frame = self.frame_provider() if self.frame_provider is not None else None
         return parse_plan(self.reasoner(frame, instruction, obs.to_dict()))
