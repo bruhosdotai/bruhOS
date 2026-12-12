@@ -137,6 +137,18 @@ def test_fall_detected_from_bridge_imu():
     bridge.close()
 
 
+def test_fall_clears_holding():
+    bridge = FakeBridge(imu_pitch=0.9)
+    body = _body(bridge)
+    body.holding = "object"
+    time.sleep(0.1)
+    obs = body.observe()
+    assert obs.imu.fallen
+    assert obs.holding is None
+    body.close()
+    bridge.close()
+
+
 def test_runtime_runs_on_bridge(bridge):
     body = _body(bridge)
     ep = Runtime(body, make_planner("rules")).run("Wave hello.")
