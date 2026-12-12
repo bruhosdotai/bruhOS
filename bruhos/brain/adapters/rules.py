@@ -37,6 +37,28 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A when-question ("When will you drop it?", "When do you wave?")
+        # asks about timing, not for the robot to do it now; the bare verb
+        # in it is not a command. Anchored at the start and requiring an
+        # action verb after the auxiliary + subject, so "When ready, wave."
+        # and a trailing "Wave when ready." still plan. After stop so "When
+        # will you stop?" still halts, before stand-up so "When will you
+        # stand up?" is not obeyed.
+        if re.match(r"\s*when (?:do|does|will|would|can|could|should|must|"
+                    r"are|is) (?:i|you|we|one|he|she|they) "
+                    r"(?:(?:going to|gonna|about to|want to|wants to|"
+                    r"need to|needs to) )?"
+                    r"(?:wave|kick|grab|drop|release|put|place|bring|move|"
+                    r"carry|throw|pick|take|get|hold|follow|walk|go|come|"
+                    r"approach|look|face|turn|find|search|detect|see|stand|"
+                    r"greet|waving|kicking|grabbing|dropping|releasing|"
+                    r"putting|placing|bringing|moving|carrying|throwing|"
+                    r"picking|taking|getting|holding|following|walking|"
+                    r"going|coming|approaching|looking|facing|turning|"
+                    r"finding|searching|detecting|seeing|standing|"
+                    r"greeting)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
