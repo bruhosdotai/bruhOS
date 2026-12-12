@@ -42,6 +42,20 @@ MAX_RESPONSE_BYTES = 4 << 20
 PLACEHOLDER_KEYS = ("", "EMPTY")
 
 
+def check_str_setting(
+    name: str,
+    value: object,
+    *,
+    allow_none: bool = False,
+    allow_empty: bool = True,
+) -> None:
+    if value is None and allow_none:
+        return
+    if not isinstance(value, str) or (not allow_empty and not value):
+        kind = "non-empty string" if not allow_empty else "string"
+        raise ValueError(f"{name} must be a {kind}, got {type(value).__name__}")
+
+
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with _opener.open(req, timeout=timeout) as r:
