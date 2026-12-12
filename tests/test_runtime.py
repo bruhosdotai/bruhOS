@@ -19,6 +19,22 @@ class FixedPlanner(Planner):
         return list(self._plan)
 
 
+def test_brain_cannot_mutate_the_global_catalog():
+    from bruhos.skills import CATALOG
+
+    class MutatingPlanner(Planner):
+        name = "mutating"
+
+        def plan(self, instruction, obs, catalog):
+            catalog.clear()
+            return [SkillCall("wave")]
+
+    before = len(CATALOG)
+    ep = Runtime(SimBody(), MutatingPlanner()).run("Wave.")
+    assert ep.success
+    assert len(CATALOG) == before
+
+
 def test_put_red_in_box():
     body = SimBody()
     ep = Runtime(body, RulesPlanner()).run("Put the red one in the box.")
