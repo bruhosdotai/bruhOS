@@ -47,3 +47,21 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+import pytest
+
+
+def test_trace_root_that_is_a_file_fails_at_construction(tmp_path):
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x")
+    with pytest.raises(OSError):
+        LocalSink(blocker)
+    with pytest.raises(OSError):
+        LocalSink(blocker / "traces")
+
+
+def test_nested_trace_root_is_created(tmp_path):
+    root = tmp_path / "a" / "b" / "traces"
+    LocalSink(root)
+    assert root.is_dir()
