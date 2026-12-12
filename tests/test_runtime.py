@@ -1,10 +1,12 @@
 import threading
 import time
 
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.base import Planner
 from bruhos.runtime import Runtime
-from bruhos.schemas import SkillCall
+from bruhos.schemas import Episode, SkillCall
 from bruhos.sim.kinematic import SimBody, World
 from bruhos.trace import Sink, SinkDispatcher
 
@@ -88,6 +90,26 @@ def test_failed_sink_does_not_crash():
     ep = Runtime(SimBody(), RulesPlanner(), d).run("Wave hello.")
     assert d.flush(2)
     assert ep.success and d.receipts[0][2].startswith("error")
+
+
+def test_sink_dispatcher_flush_after_close_returns():
+    d = SinkDispatcher([])
+    ep = Episode(episode_id="ep1", instruction="Wave hello.", brain="rules", body="sim", started_at=0.0)
+    d.submit(ep)
+    assert d.flush(2)
+    d.close()
+    d.close()  # idempotent: a second sentinel must not wedge flush()
+    assert d.flush(2)
+    with pytest.raises(RuntimeError, match="closed"):
+        d.submit(ep)
+
+
+def test_closed_dispatcher_does_not_lose_the_episode():
+    d = SinkDispatcher([])
+    d.close()
+    ep = Runtime(SimBody(), RulesPlanner(), d).run("Wave hello.")
+    assert ep.success and ep.end_reason == "completed"
+    assert d.flush(2)
 
 
 def test_out_of_scope_instruction_has_no_plan():
