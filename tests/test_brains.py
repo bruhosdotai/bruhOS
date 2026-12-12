@@ -117,3 +117,50 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("make", [
+    lambda bad: OpenAICompatPlanner(transport=bad),
+    lambda bad: QwenVLPlanner(transport=bad),
+    lambda bad: QwenVLPlanner(frame_provider=bad),
+    lambda bad: LFM3OmniPlanner(frame_provider=bad),
+    lambda bad: LeRobotPolicyPlanner(transport=bad),
+    lambda bad: GR00TS2Planner(reasoner=bad),
+    lambda bad: GR00TS2Planner(frame_provider=bad),
+])
+@pytest.mark.parametrize("bad", ["server", 0, False, 123])
+def test_planner_rejects_non_callable_hooks(make, bad):
+    with pytest.raises(ValueError, match="must be callable or None"):
+        make(bad)
+
+
+class _FalsyCallable:
+    """A callable that is falsy (e.g. wrapping an empty queue/pool)."""
+    def __init__(self, fn):
+        self.fn = fn
+    def __bool__(self):
+        return False
+    def __call__(self, *a):
+        return self.fn(*a)
+
+
+def test_falsy_callable_hooks_are_used_not_defaulted():
+    # "callable or None" must mean the same at use as at construction: a
+    # falsy callable transport/frame_provider is kept, not swapped for
+    # http_post / dropped by a truthiness test.
+    cap = []
+    transport = _FalsyCallable(fake_chat(cap))
+    planner = OpenAICompatPlanner(transport=transport)
+    assert planner.transport is transport
+    assert LeRobotPolicyPlanner(transport=transport).transport is transport
+    frame = _FalsyCallable(lambda: b"\xff\xd8jpeg")
+    seen = []
+    def reasoner(f, instruction, obs):
+        seen.append(f)
+        return ["wave"]
+    GR00TS2Planner(reasoner=reasoner, frame_provider=frame).plan("Wave.", SimBody().observe(), [])
+    assert seen == [b"\xff\xd8jpeg"]
+    cap2 = []
+    QwenVLPlanner(transport=fake_chat(cap2), frame_provider=frame).plan(
+        "Wave.", SimBody().observe(), [])
+    assert "image_url" in json.dumps(cap2[0])

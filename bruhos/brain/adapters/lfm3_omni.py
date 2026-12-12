@@ -88,7 +88,7 @@ class LFM3OmniPlanner(QwenVLPlanner):
 
     def user_content(self, instruction: str, obs: Observation) -> Any:
         text = _ask([(o.name, o.distance_m) for o in obs.objects], instruction, obs.holding)
-        jpeg = self.frame_provider() if self.frame_provider else None
+        jpeg = self.frame_provider() if self.frame_provider is not None else None
         if not jpeg:
             return text
         url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()

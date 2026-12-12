@@ -21,9 +21,11 @@ class LeRobotPolicyPlanner(Planner):
 
     def __init__(self, url: str = "http://127.0.0.1:8100/plan", timeout: float = 10.0,
                  transport: Transport | None = None):
+        if transport is not None and not callable(transport):
+            raise ValueError(f"transport must be callable or None, got {transport!r}")
         self.url = url
         self.timeout = timeout
-        self.transport = transport or http_post
+        self.transport = transport if transport is not None else http_post
         self.version = f"lerobot_policy:{url}"
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:

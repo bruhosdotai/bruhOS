@@ -20,12 +20,14 @@ class QwenVLPlanner(OpenAICompatPlanner):
 
     def __init__(self, base_url: str = "http://127.0.0.1:8000/v1", model: str = "Qwen/Qwen2.5-VL-7B-Instruct",
                  api_key: str = "EMPTY", frame_provider: Callable[[], bytes | None] | None = None, **kw: Any):
+        if frame_provider is not None and not callable(frame_provider):
+            raise ValueError(f"frame_provider must be callable or None, got {frame_provider!r}")
         super().__init__(base_url=base_url, model=model, api_key=api_key, **kw)
         self.frame_provider = frame_provider
 
     def user_content(self, instruction: str, obs: Observation) -> Any:
         text = json.dumps({"instruction": instruction, "observation": obs.to_dict()})
-        jpeg = self.frame_provider() if self.frame_provider else None
+        jpeg = self.frame_provider() if self.frame_provider is not None else None
         if not jpeg:
             return text
         url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()

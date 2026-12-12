@@ -62,9 +62,11 @@ class OpenAICompatPlanner(Planner):
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
         if self.api_key not in PLACEHOLDER_KEYS:
             require_secure(self.base_url, "the API key", allow_insecure)
+        if transport is not None and not callable(transport):
+            raise ValueError(f"transport must be callable or None, got {transport!r}")
         self.timeout = timeout
         self.json_mode = json_mode
-        self.transport = transport or http_post
+        self.transport = transport if transport is not None else http_post
         self.version = f"{self.name}:{self.model}"
 
     def user_content(self, instruction: str, obs: Observation) -> Any:
