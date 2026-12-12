@@ -1,7 +1,7 @@
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
-from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
+from bruhos.trace import (ChainSink, IpfsSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
 
 
@@ -47,3 +47,14 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_ipfs_sink_rejects_unusable_timeout():
+    import math
+    for bad in (0, -1, math.nan, math.inf, True, "30", None, 1e10, 10**400):
+        try:
+            IpfsSink(timeout=bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"timeout={bad!r} accepted")
+    assert IpfsSink(timeout=5).timeout == 5.0
