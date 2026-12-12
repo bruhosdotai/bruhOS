@@ -47,6 +47,17 @@ def test_swapping_brain_keeps_skill_names(brain):
     assert "in_box:red_block" in body.world.events
 
 
+def test_vision_frame_mime_matches_bytes():
+    cap = []
+    QwenVLPlanner(transport=fake_chat(cap), frame_provider=lambda: b"\x89PNG\r\n\x1a\npng").plan("Wave.", SimBody().observe(), [])
+    content = cap[0][2]["messages"][-1]["content"]
+    assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
+    cap = []
+    LFM3OmniPlanner(transport=fake_chat(cap), frame_provider=lambda: b"RIFF\x00\x00\x00\x00WEBPwebp").plan("Wave.", SimBody().observe(), [])
+    content = cap[0][2]["messages"][-1]["content"]
+    assert content[0]["image_url"]["url"].startswith("data:image/webp;base64,")
+
+
 def test_openai_request_shape():
     cap = []
     OpenAICompatPlanner(base_url="https://h/v1", model="m", api_key="k", transport=fake_chat(cap)).plan(
