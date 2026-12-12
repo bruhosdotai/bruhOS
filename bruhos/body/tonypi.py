@@ -56,6 +56,13 @@ class TonyPiBody(Body):
 
             from .perception import CameraModel, ColorBlobDetector, LineDetector
             self.cap = cv2.VideoCapture(cam.get("device", 0))
+            if not self.cap.isOpened():
+                self.cap.release()
+                self.cap = None
+                raise RuntimeError(
+                    f"camera device {cam.get('device', 0)!r} did not open; "
+                    "check [camera].device or set [camera] enabled = false"
+                )
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, cam.get("width", 640))
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, cam.get("height", 480))
             model = CameraModel(cam.get("width", 640), cam.get("height", 480), cam.get("hfov_deg", 62.0))
