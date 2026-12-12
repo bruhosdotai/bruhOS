@@ -20,8 +20,10 @@ class Detection:
 
     def matches(self, target: str) -> bool:
         """`red_block`, `red`, `block`, `box` all resolve against label/color."""
-        tokens = {t for t in target.lower().replace("-", "_").split("_") if t and t not in {"the", "one"}}
-        have = {self.label.lower()} | ({self.color.lower()} if self.color else set())
+        tokens = {t for t in target.lower().replace("-", "_").replace(" ", "_").split("_")
+                  if t and t not in {"the", "one"}}
+        have = {t for part in (self.label, self.color or "")
+                for t in part.lower().replace("-", "_").replace(" ", "_").split("_") if t}
         return bool(tokens) and tokens <= have
 
 

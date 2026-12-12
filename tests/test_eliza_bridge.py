@@ -70,6 +70,14 @@ def test_detection_from_bridge_entity():
     assert to_detection({"label": "box", "x": 2.0, "y": 0.0, "distance": 2.1}).name == "box"
 
 
+def test_multiword_bridge_label_matches_its_own_name():
+    d = to_detection({"label": "red tennis ball", "x": 1.0, "y": 0.0})
+    assert d.name == "red_tennis_ball"
+    assert d.matches("red_tennis_ball") and d.matches("tennis_ball")
+    assert d.matches("red tennis ball")
+    assert not d.matches("blue_tennis_ball")
+
+
 def test_forward_heartbeats_then_stops(bridge):
     body = _body(bridge)
     assert body.act("forward")
