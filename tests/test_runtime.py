@@ -93,3 +93,32 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_cmd_run_closes_body_when_brain_construction_fails(monkeypatch, tmp_path):
+    import argparse
+
+    import pytest
+
+    import bruhos.cli as cli
+
+    closed = []
+
+    class FakeBody:
+        name = "fake"
+
+        def close(self):
+            closed.append(True)
+
+    def bad_brain(name, cfg):
+        raise ValueError("unknown brain")
+
+    monkeypatch.setattr(cli, "_body", lambda *args: FakeBody())
+    monkeypatch.setattr(cli, "_brain", bad_brain)
+    args = argparse.Namespace(
+        config=None, body="sim", brain="nope", traces=str(tmp_path),
+        instruction="Wave hello.", fall_prob=0.0, seed=0,
+    )
+    with pytest.raises(ValueError, match="unknown brain"):
+        cli.cmd_run(args)
+    assert closed == [True]

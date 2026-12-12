@@ -56,8 +56,17 @@ def cmd_run(a: argparse.Namespace) -> int:
     cfg = _load_config(a.config)
     SpeechConfig(**cfg.get("speech", {}))
     body = _body(a.body, cfg, a.fall_prob, a.seed)
-    sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
-    rt = Runtime(body, _brain(a.brain, cfg), sinks)
+    sinks = None
+    try:
+        sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
+        rt = Runtime(body, _brain(a.brain, cfg), sinks)
+    except BaseException:
+        # The body may hold a camera/IMU/SDK handle: a bad [brain] section
+        # must not leave it open just because the episode never started.
+        if sinks is not None:
+            sinks.flush(5)
+        body.close()
+        raise
     try:
         ep = rt.run(a.instruction)
     except KeyboardInterrupt:
