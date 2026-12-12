@@ -143,3 +143,31 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def test_forward_sign_flips_reported_pitch_not_just_fell_forward():
+    # forward_sign=-1: the bridge reports a forward fall as negative pitch.
+    # pitch_deg must be in the robot frame too, so its sign agrees with
+    # fell_forward (as in the sim and the MPU6050 body), instead of the
+    # observation claiming fell_forward=True with pitch_deg=-51.6.
+    bridge = FakeBridge(imu_pitch=-0.9)
+    cfg = {"body": {"url": bridge.url, "fall_deg": 28.0, "forward_sign": -1},
+           "walk": {"forward_s": 0.3, "turn_s": 0.2, "heartbeat_s": 0.05},
+           "actions": {"stand": "stand", "wave": "wave"}}
+    body = ElizaBridgeBody(cfg)
+    time.sleep(0.1)
+    obs = body.observe()
+    assert obs.imu.fallen and obs.imu.fell_forward
+    assert obs.imu.pitch_deg == 51.6
+    body.close()
+    bridge.close()
+
+
+@pytest.mark.parametrize("forward_sign", [0, 2])
+def test_forward_sign_must_be_plus_or_minus_one(forward_sign):
+    # observe() multiplies pitch by forward_sign, so a magnitude other
+    # than 1 would scale pitch_deg and the fall check (0 disables fall
+    # detection). Reject it at construction, before connecting.
+    cfg = {"body": {"url": "ws://127.0.0.1:1", "forward_sign": forward_sign}}
+    with pytest.raises(ValueError, match="forward_sign must be 1 or -1"):
+        ElizaBridgeBody(cfg)

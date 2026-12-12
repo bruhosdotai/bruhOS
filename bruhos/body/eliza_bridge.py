@@ -59,6 +59,11 @@ class ElizaBridgeBody(Body):
         self.timeout = float(body.get("timeout_s", 5.0))
         self.fall_deg = float(body.get("fall_deg", 55.0))
         self.forward_sign = int(body.get("forward_sign", 1))
+        if self.forward_sign not in (1, -1):
+            # observe() multiplies pitch by forward_sign, so any other
+            # magnitude would scale pitch_deg and the fall threshold
+            # (0 would disable fall detection entirely).
+            raise ValueError(f"forward_sign must be 1 or -1, got {self.forward_sign!r}")
         self.allow_insecure = bool(body.get("allow_insecure", False))
         walk = cfg.get("walk", {})
         self.walk = {
@@ -149,10 +154,13 @@ class ElizaBridgeBody(Body):
         self.frame += 1
         tel = self._telemetry
         roll = math.degrees(float(tel.get("imu_roll", 0.0)))
-        pitch = math.degrees(float(tel.get("imu_pitch", 0.0)))
+        # Report pitch in the robot frame: with forward_sign=-1 the bridge's
+        # negative pitch is a forward fall, so pitch_deg must flip with
+        # fell_forward instead of contradicting it.
+        pitch = math.degrees(float(tel.get("imu_pitch", 0.0))) * self.forward_sign
         fallen = abs(roll) > self.fall_deg or abs(pitch) > self.fall_deg
         imu = Imu(roll_deg=round(roll, 1), pitch_deg=round(pitch, 1), fallen=fallen,
-                  fell_forward=(pitch * self.forward_sign > 0) if fallen else None)
+                  fell_forward=(pitch > 0) if fallen else None)
         return Observation(t=round(time.monotonic(), 3), frame=self.frame,
                            objects=[to_detection(e) for e in self._entities], imu=imu, holding=self.holding)
 
