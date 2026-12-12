@@ -7,8 +7,10 @@ from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,19 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("instruction,plan", [
+    ("Walk to the box with the red block in it.", ["walk_toward(target=box)"]),
+    ("Walk to the red box with the blue block.", ["walk_toward(target=red_box)"]),
+    ("Find the basket containing a blue ball.", ["detect(target=box)"]),
+    ("Look at the box that has a ball in it.", ["look_at(target=box)"]),
+    ("Walk to the bin holding the green cube.", ["walk_toward(target=box)"]),
+    ("Grab the red block in the box.", ["walk_toward(target=red_block)", "grab()"]),
+    ("Walk to the red box.", ["walk_toward(target=red_box)"]),
+    ("Walk to the box.", ["walk_toward(target=box)"]),
+    ("Grab the blue block.", ["walk_toward(target=blue_block)", "grab()"]),
+])
+def test_rules_container_is_the_target_not_its_contents(instruction, plan):
+    calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [str(c) for c in calls] == plan
