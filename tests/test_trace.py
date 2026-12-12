@@ -30,6 +30,37 @@ def test_reorder_changes_root():
     assert merkle_root(leaves) != merkle_root(leaves[::-1])
 
 
+def test_verify_episode_does_not_mutate_in_place():
+    ep = _episode()
+    ep.steps[0].hash = "0" * 64
+    ep.trace_root = "f" * 64
+
+    class _ReadOnlyProxy:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def __setattr__(self, name, value):
+            if name == "_inner":
+                super().__setattr__(name, value)
+                return
+            raise AssertionError(f"verify_episode mutated {name}")
+
+    frozen_steps = [_ReadOnlyProxy(s) for s in ep.steps]
+    frozen_ep = _ReadOnlyProxy(ep)
+    # Bypass __getattr__ for steps only via a lightweight wrapper
+    class _FrozenEpisode(_ReadOnlyProxy):
+        @property
+        def steps(self):
+            return frozen_steps
+
+    assert not verify_episode(_FrozenEpisode(ep))
+    assert ep.steps[0].hash == "0" * 64
+    assert ep.trace_root == "f" * 64
+
+
 def test_chain_payload_has_hashes_not_video():
     ep = _episode()
     p = ChainSink.anchor_payload(ep)

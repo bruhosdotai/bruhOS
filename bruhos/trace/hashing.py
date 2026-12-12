@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 from typing import Any
 
@@ -33,23 +34,31 @@ def merkle_root(leaves: list[str]) -> str:
     return level[0].hex()
 
 
-def seal(ep: Episode) -> str:
-    """Fill step hashes and the episode trace_root. Returns trace_root."""
+def _compute_step_hashes(ep: Episode) -> tuple[list[str], str]:
     prev = sha256_hex(canonical({"episode_id": ep.episode_id, "instruction": ep.instruction,
                                  "skillpack_hash": ep.skillpack_hash}))
+    hashes: list[str] = []
     for s in ep.steps:
-        s.hash = step_hash(s, prev)
-        prev = s.hash
-    ep.trace_root = merkle_root([s.hash for s in ep.steps])
+        h = step_hash(s, prev)
+        hashes.append(h)
+        prev = h
+    return hashes, merkle_root(hashes)
+
+
+def seal(ep: Episode) -> str:
+    """Fill step hashes and the episode trace_root. Returns trace_root."""
+    hashes, root = _compute_step_hashes(ep)
+    for s, h in zip(ep.steps, hashes):
+        s.hash = h
+    ep.trace_root = root
     return ep.trace_root
 
 
 def verify_episode(ep: Episode) -> bool:
-    claimed = [s.hash for s in ep.steps]
-    root = ep.trace_root
-    try:
-        return seal(ep) == root and [s.hash for s in ep.steps] == claimed
-    finally:
-        for s, h in zip(ep.steps, claimed):
-            s.hash = h
-        ep.trace_root = root
+    expected_hashes, expected_root = _compute_step_hashes(ep)
+    if not isinstance(ep.trace_root, str) or not hmac.compare_digest(expected_root, ep.trace_root):
+        return False
+    return all(
+        isinstance(s.hash, str) and hmac.compare_digest(exp, s.hash)
+        for s, exp in zip(ep.steps, expected_hashes)
+    )
