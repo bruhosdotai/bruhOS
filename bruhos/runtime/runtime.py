@@ -92,6 +92,12 @@ class Runtime:
             obs = self._recover(ep, obs)
             if obs is None:
                 return
+        if not isinstance(ep.instruction, str) or not ep.instruction.strip():
+            # A blank instruction must never reach the brain: an LLM planner can
+            # invent a plan from the observation alone and move the robot on no
+            # instruction at all. Fall recovery above still runs.
+            ep.end_reason = "no plan for instruction"
+            return
         plan = self._plan(ep, obs, None)
         if plan is None:
             return
