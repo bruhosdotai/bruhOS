@@ -122,6 +122,8 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
 @skill(SkillSpec("follow_line", "Follow a floor line for up to `steps` gait cycles.",
                  {"steps": Arg(int, default=20)}, positional="steps"))
 def follow_line(ctx: SkillContext, args: dict) -> Outcome:
+    if args["steps"] < 1:
+        return Outcome(Status.FAILED, f"steps must be at least 1, got {args['steps']}")
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
@@ -147,6 +149,8 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
         if (f := _fallen(obs)):
             return f
         if not obs.line.visible:
+            if prim != "forward":
+                return Outcome(Status.FAILED, "lost line on a corrective turn", {"steps": done})
             return Outcome(Status.OK, "end of line", {"steps": done})
     if done < args["steps"]:
         return Outcome(Status.FAILED, f"step budget used after {done} steps", {"steps": done})
