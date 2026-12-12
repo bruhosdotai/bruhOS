@@ -119,15 +119,15 @@ class Runtime:
                 ep.end_reason = "stopped"
                 ep.success = call.skill == "stop" and plan[-1].skill == "stop"
                 return
-            if outcome.status is Status.FAILED:
+            if outcome.status in {Status.FAILED, Status.REJECTED}:
                 if replans >= self.cfg.max_replans:
-                    ep.end_reason = f"{call.skill} failed: {outcome.detail}"
+                    ep.end_reason = f"{call.skill} {outcome.status.value}: {outcome.detail}"
                     return
                 replans += 1
                 history = [{"call": s.call, "outcome": s.outcome} for s in ep.steps if s.kind != "rejected"]
                 new = self._plan(ep, after, history)
                 if not new:
-                    ep.end_reason = ep.end_reason or f"{call.skill} failed: {outcome.detail}"
+                    ep.end_reason = ep.end_reason or f"{call.skill} {outcome.status.value}: {outcome.detail}"
                     return
                 plan, i = new, 0
                 continue
