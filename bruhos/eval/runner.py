@@ -7,7 +7,7 @@ finishes counts as completed *and* as a recovery.
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, Callable
 
@@ -96,6 +96,9 @@ def run_eval(make_brain: Callable[[], Planner], fall_prob: float = 0.0, seed: in
     results = []
     for i, p in enumerate(prompts or load_prompts()):
         overrides = dict(p.get("world", {}))
+        unknown = set(overrides) - {f.name for f in fields(World)}
+        if unknown:
+            raise ValueError(f"unknown world override(s) {sorted(unknown)} in prompt {p.get('text')!r}")
         world = World.tabletop(line_m=overrides.pop("line_m", 0.0))
         for k, v in overrides.items():
             setattr(world, k, v)
