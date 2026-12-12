@@ -51,7 +51,7 @@ def test_lerobot_frames_match_features():
 
 def test_ipfs_sink_rejects_unusable_timeout():
     import math
-    for bad in (0, -1, math.nan, math.inf, True, "30", None):
+    for bad in (0, -1, math.nan, math.inf, True, "30", None, 1e10, 10**400):
         try:
             IpfsSink(timeout=bad)
         except ValueError:
