@@ -46,8 +46,7 @@ class RulesPlanner(Planner):
         # grab/kick/walk could act on the very same object and report
         # success. No plan is the honest outcome.
         if re.search(r"\b(another|different)\s+"
-                     r"(?:(?:red|blue|green|yellow|black|white|orange|purple|"
-                     r"big|small|large|little|tiny|huge)\s+){0,2}"
+                     r"(?:[a-z]+\s+){0,2}"
                      r"(blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?|lines?)\b", s):
             return []
 
