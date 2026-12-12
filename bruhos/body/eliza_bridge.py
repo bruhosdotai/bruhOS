@@ -100,12 +100,15 @@ class ElizaBridgeBody(Body):
             for raw in self.ws:
                 try:
                     msg = json.loads(raw)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, RecursionError):
                     continue  # one malformed frame must not kill the reader
                 if not isinstance(msg, dict):
                     continue
                 if msg.get("type") == "response":
-                    slot = self._pending.get(msg.get("request_id", ""))
+                    request_id = msg.get("request_id", "")
+                    if not isinstance(request_id, str):
+                        continue  # unhashable request_id must not kill the reader
+                    slot = self._pending.get(request_id)
                     if slot:
                         slot[1].append(msg)
                         slot[0].set()
