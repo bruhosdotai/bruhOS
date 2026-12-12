@@ -93,3 +93,26 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_replan_stop_after_failure_is_not_success():
+    # grab fails (empty world), the brain replans [stop] to give up: the
+    # episode must stay a failure, not flip to success because the final
+    # skill is stop.
+    class GivingUpPlanner(Planner):
+        name = "giving-up"
+
+        def plan(self, instruction, obs, catalog):
+            return [SkillCall("grab")]
+
+        def replan(self, instruction, obs, catalog, history):
+            return [SkillCall("stop")]
+
+    ep = Runtime(SimBody(World(objects=[])), GivingUpPlanner()).run("Pick up the red block.")
+    assert not ep.success and ep.end_reason == "stopped"
+
+
+def test_initial_stop_plan_is_still_success():
+    # "Stop." answered with [stop] is the goal itself, not an abort.
+    ep = Runtime(SimBody(), FixedPlanner([SkillCall("stop")])).run("Stop.")
+    assert ep.success and ep.end_reason == "stopped"
