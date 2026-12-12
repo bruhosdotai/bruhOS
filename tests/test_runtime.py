@@ -93,3 +93,24 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_fallen_outcome_with_upright_after_observation_does_not_loop_forever():
+    class FlappingBody(SimBody):
+        """IMU reports fallen on every third observe, upright otherwise: the skill
+        sees a fall, but the runtime's after-observation never does."""
+
+        def __init__(self):
+            super().__init__()
+            self._observes = 0
+
+        def observe(self):
+            self._observes += 1
+            self.world.fallen = self._observes % 3 == 0
+            self.world.fell_forward = True
+            return super().observe()
+
+    ep = Runtime(FlappingBody(), FixedPlanner([SkillCall("wave")])).run("Wave hello.")
+    assert not ep.success
+    assert ep.end_reason == "wave failed: fall detected"
+    assert ep.falls == 2

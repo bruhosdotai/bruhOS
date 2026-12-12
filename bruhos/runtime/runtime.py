@@ -110,7 +110,7 @@ class Runtime:
             after = self.body.observe()
             self._record(ep, "stop" if call.skill == "stop" else "skill", call, outcome, before, after)
 
-            if outcome.status is Status.FALLEN:
+            if outcome.status is Status.FALLEN and after.imu.fallen:
                 ep.falls += 1
                 if self._recover(ep, after) is None:
                     return
@@ -119,7 +119,11 @@ class Runtime:
                 ep.end_reason = "stopped"
                 ep.success = call.skill == "stop" and plan[-1].skill == "stop"
                 return
-            if outcome.status is Status.FAILED:
+            # A FALLEN outcome whose after-observation is upright (flapping IMU)
+            # needs no recovery; resuming would loop forever, so replan like a failure.
+            if outcome.status in (Status.FAILED, Status.FALLEN):
+                if outcome.status is Status.FALLEN:
+                    ep.falls += 1
                 if replans >= self.cfg.max_replans:
                     ep.end_reason = f"{call.skill} failed: {outcome.detail}"
                     return
