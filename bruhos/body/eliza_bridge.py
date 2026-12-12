@@ -175,7 +175,7 @@ class ElizaBridgeBody(Body):
         group = self.actions.get(primitive)
         if not group:
             return False
-        if not self._send("action.play", {"name": group}).get("ok"):
+        if self._send("action.play", {"name": group}).get("ok") is not True:
             return False
         end = time.monotonic() + self.durations.get(group, 1.0)
         while time.monotonic() < end:
@@ -189,9 +189,9 @@ class ElizaBridgeBody(Body):
         x = w["forward_x"] if primitive == "forward" else 0.0
         yaw = {"turn_left": w["turn_yaw"], "turn_right": -w["turn_yaw"]}.get(primitive, 0.0)
         params = {"speed": w["speed"], "height": w["height"], "x": x, "y": 0.0, "yaw": yaw}
-        if not self._send("walk.set", params).get("ok"):
+        if self._send("walk.set", params).get("ok") is not True:
             return False
-        if not self._send("walk.command", {"action": "start"}).get("ok"):
+        if self._send("walk.command", {"action": "start"}).get("ok") is not True:
             return False
         ok = True
         end = time.monotonic() + (w["forward_s"] if primitive == "forward" else w["turn_s"])
@@ -201,11 +201,11 @@ class ElizaBridgeBody(Body):
                     ok = False
                     break
                 time.sleep(w["heartbeat_s"])
-                if not self._send("walk.set", params).get("ok"):
+                if self._send("walk.set", params).get("ok") is not True:
                     ok = False
                     break
         finally:
-            ok = self._send("walk.command", {"action": "stop"}, preempt=True).get("ok", False) and ok
+            ok = self._send("walk.command", {"action": "stop"}, preempt=True).get("ok") is True and ok
         return ok
 
     def halt(self) -> None:
