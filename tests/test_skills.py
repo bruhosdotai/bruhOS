@@ -25,6 +25,18 @@ def test_bad_args_rejected():
         validate(SkillCall("wave", {"servo_7": 1500}))
 
 
+@pytest.mark.parametrize("bad", [None, 123, True, ["red_block"], {"name": "red_block"}])
+def test_non_string_target_is_rejected_not_coerced(bad):
+    # A JSON plan with target: null must be rejected, not turned into the
+    # literal target "None" that the robot then scans a full revolution for.
+    with pytest.raises(SkillError, match="expected str"):
+        validate(SkillCall("walk_toward", {"target": bad}))
+
+
+def test_string_target_still_passes():
+    assert validate(SkillCall("walk_toward", {"target": "box"})).args["target"] == "box"
+
+
 def test_defaults_filled():
     assert validate(SkillCall("kick")).args == {"foot": "right"}
     assert validate(SkillCall("walk_toward", {"target": "box"})).args["stop_distance_m"] == 0.1

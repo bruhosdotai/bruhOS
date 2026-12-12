@@ -84,6 +84,10 @@ def validate(call: SkillCall) -> SkillCall:
                 out[k] = a.default
             continue
         v = call.args[k]
+        if a.type is str and not isinstance(v, str):
+            # str(None) is "None": coercing would invent a target/foot value
+            # the brain never named instead of rejecting the malformed call.
+            raise SkillError(f"{call.skill}.{k}: expected str, got {v!r}")
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
