@@ -35,12 +35,18 @@ def merkle_root(leaves: list[str]) -> str:
 
 def seal(ep: Episode) -> str:
     """Fill step hashes and the episode trace_root. Returns trace_root."""
-    prev = sha256_hex(canonical({"episode_id": ep.episode_id, "instruction": ep.instruction,
-                                 "skillpack_hash": ep.skillpack_hash}))
+    # Commit to the whole header (success, end_reason, brain, plan, falls, ...),
+    # not just the episode id: otherwise episode.json can be edited after the
+    # fact and verify_episode() still reports the trace as verified.
+    header = {k: v for k, v in ep.header().items() if k != "trace_root"}
+    header_hash = sha256_hex(canonical(header))
+    prev = header_hash
     for s in ep.steps:
         s.hash = step_hash(s, prev)
         prev = s.hash
-    ep.trace_root = merkle_root([s.hash for s in ep.steps])
+    # The header hash is a leaf too, so even a step-less episode (e.g. no plan)
+    # has a root that commits to its header instead of the empty hash.
+    ep.trace_root = merkle_root([header_hash] + [s.hash for s in ep.steps])
     return ep.trace_root
 
 
