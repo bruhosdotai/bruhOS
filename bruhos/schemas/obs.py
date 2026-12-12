@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -52,7 +53,16 @@ class Observation:
         hits = [d for d in self.objects if d.matches(target)]
         if not hits:
             return None
-        return min(hits, key=lambda d: (d.distance_m if d.distance_m is not None else 1e9, abs(d.bearing_deg)))
+        def rank(d: Detection) -> tuple[float, float]:
+            # A distance that is not a finite, non-negative number is no
+            # distance at all (like None), and a non-finite bearing is the
+            # farthest aim: NaN comparisons would otherwise let the first
+            # such hit win over a nearer, well-measured one.
+            dist = d.distance_m if d.distance_m is not None and math.isfinite(d.distance_m) and d.distance_m >= 0 else 1e9
+            bearing = abs(d.bearing_deg) if math.isfinite(d.bearing_deg) else math.inf
+            return (dist, bearing)
+
+        return min(hits, key=rank)
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
