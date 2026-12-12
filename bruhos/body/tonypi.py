@@ -13,7 +13,7 @@ import threading
 import time
 from typing import Any
 
-from bruhos.body.base import PRIMITIVES, Body
+from bruhos.body.base import PRIMITIVES, Body, parse_i2c_address
 from bruhos.schemas import Imu, LineReading, Observation
 
 SDK_MODULES = ("hiwonder.ActionGroupControl", "HiwonderSDK.ActionGroupControl", "ActionGroupControl")
@@ -65,7 +65,7 @@ class TonyPiBody(Body):
         imu = cfg.get("imu", {})
         if imu.get("enabled", True):
             from .imu import MPU6050
-            self.imu = MPU6050(imu.get("bus", 1), int(str(imu.get("address", "0x68")), 0),
+            self.imu = MPU6050(imu.get("bus", 1), parse_i2c_address(imu.get("address", "0x68")),
                                imu.get("fall_deg", 55.0), imu.get("forward_sign", 1))
 
     def observe(self) -> Observation:
