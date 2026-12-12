@@ -37,6 +37,30 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A why-question ("Why would you drop it?", "Why do you wave?")
+        # asks for a reason, not for the robot to do it now; the bare verb
+        # in it is not a command. Anchored at the start and requiring an
+        # action verb after the auxiliary + subject, so a suggestion
+        # ("Why don't you wave?" / "Why not drop it?") and a trailing aside
+        # ("Wave, why are you waiting?") still plan. After stop so "Why
+        # would you stop?" still halts, before stand-up so "Why will you
+        # stand up?" is not obeyed. Progressive "-ing" forms included so
+        # "Why are you dropping it?" is covered explicitly too.
+        if re.match(r"\s*why (?:do|does|did|will|would|can|could|should|must|"
+                    r"are|is|was|were) (?:i|you|we|one|he|she|they) "
+                    r"(?:(?:going to|gonna|about to|want to|wants to|"
+                    r"need to|needs to) )?"
+                    r"(?:wave|kick|grab|drop|release|put|place|bring|move|"
+                    r"carry|throw|pick|take|get|hold|follow|walk|go|come|"
+                    r"approach|look|face|turn|find|search|detect|see|stand|"
+                    r"greet|waving|kicking|grabbing|dropping|releasing|"
+                    r"putting|placing|bringing|moving|carrying|throwing|"
+                    r"picking|taking|getting|holding|following|walking|"
+                    r"going|coming|approaching|looking|facing|turning|"
+                    r"finding|searching|detecting|seeing|standing|"
+                    r"greeting)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 

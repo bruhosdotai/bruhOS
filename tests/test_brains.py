@@ -7,8 +7,10 @@ from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,30 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("question", [
+    "Why would you drop it?", "Why do you wave at strangers?",
+    "Why are you going to kick the ball?",
+    "Why should we put the block in the box?", "Why will you stand up?",
+    "Why can you follow the line?", "Why must you release it?",
+    "Why do you want to grab the red block?",
+    "Why are you dropping it?", "Why are you grabbing that?",
+    "Why is she waving at strangers?", "Why are you standing up?",
+    "Why did you drop it?", "Why were you about to release it?",
+    "Why did you stand up?", "Why was she waving at strangers?",
+])
+def test_rules_why_question_is_not_a_command(question):
+    assert RulesPlanner().plan(question, Observation(t=0.0, frame=1), []) == []
+
+
+@pytest.mark.parametrize("instruction,skills", [
+    ("Wave.", ["wave"]), ("Can you wave?", ["wave"]),
+    ("Why don't you wave?", ["wave"]), ("Why not drop it?", ["release"]),
+    ("Wave, why are you waiting?", ["wave"]),
+    ("Stop.", ["stop"]), ("Why would you stop?", ["stop"]),
+    ("Stand up.", ["stand_up"]),
+])
+def test_rules_requests_around_why_still_plan(instruction, skills):
+    plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [c.skill for c in plan] == skills
