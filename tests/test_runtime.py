@@ -104,6 +104,14 @@ def test_sink_dispatcher_flush_after_close_returns():
         d.submit(ep)
 
 
+def test_closed_dispatcher_does_not_lose_the_episode():
+    d = SinkDispatcher([])
+    d.close()
+    ep = Runtime(SimBody(), RulesPlanner(), d).run("Wave hello.")
+    assert ep.success and ep.end_reason == "completed"
+    assert d.flush(2)
+
+
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
