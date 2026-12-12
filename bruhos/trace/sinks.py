@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import queue
 import threading
 import urllib.request
@@ -44,8 +45,11 @@ class IpfsSink(Sink):
     name = "ipfs"
 
     def __init__(self, api: str = "http://127.0.0.1:5001", timeout: float = 30.0):
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) \
+                or not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError(f"IpfsSink timeout must be a positive finite number, got {timeout!r}")
         self.api = api.rstrip("/")
-        self.timeout = timeout
+        self.timeout = float(timeout)
 
     def emit(self, ep: Episode) -> dict[str, Any]:
         payload = canonical({"episode": ep.header(), "steps": [s.to_dict() for s in ep.steps]})
