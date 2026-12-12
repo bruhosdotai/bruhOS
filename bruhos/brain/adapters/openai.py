@@ -71,6 +71,10 @@ class OpenAICompatPlanner(Planner):
     def __init__(self, base_url: str | None = None, model: str | None = None, api_key: str | None = None,
                  api_key_env: str = "OPENAI_API_KEY", timeout: float = 20.0, json_mode: bool = True,
                  transport: Transport | None = None, allow_insecure: bool = False):
+        check_str_setting("base_url", base_url, allow_none=True)
+        check_str_setting("model", model, allow_none=True)
+        check_str_setting("api_key", api_key, allow_none=True)
+        check_str_setting("api_key_env", api_key_env, allow_empty=False)
         self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         self.model = model or os.environ.get("BRUHOS_LLM_MODEL") or "gpt-4o-mini"
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
