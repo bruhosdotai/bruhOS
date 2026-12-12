@@ -58,3 +58,28 @@ def test_halt_stand_group_never_runs_concurrently_with_a_primitive():
     assert body.agc.stand_started.wait(2)
     assert body.agc.entered == ["go_forward", "stand"]
     assert body.agc.max_active == 1
+
+
+def test_queued_stand_is_skipped_if_resumed_before_lock_is_free():
+    body = TonyPiBody.__new__(TonyPiBody)
+    body.actions = {"forward": "go_forward", "stand": "stand"}
+    body.agc = _FakeAGC()
+    body.action_path = None
+    body._lock = threading.Lock()
+    body._halted = threading.Event()
+    body.holding = None
+
+    act = threading.Thread(target=body.act, args=("forward",), daemon=True)
+    act.start()
+    assert body.agc.forward_started.wait(2)
+
+    # halt() queues the stand group behind the in-flight primitive, but
+    # resume() happens before the primitive leaves the SDK. The queued
+    # stand must not run stale after the resume.
+    body.halt()
+    body.resume()
+    body.agc.release_forward.set()
+    act.join(2)
+
+    assert not body.agc.stand_started.wait(0.5)
+    assert body.agc.entered == ["go_forward"]
