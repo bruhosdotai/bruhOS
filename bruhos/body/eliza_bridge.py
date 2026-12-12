@@ -61,8 +61,15 @@ class ElizaBridgeBody(Body):
         self.forward_sign = int(body.get("forward_sign", 1))
         self.allow_insecure = bool(body.get("allow_insecure", False))
         walk = cfg.get("walk", {})
+        speed = walk.get("speed", 2)
+        try:
+            speed_level = int(speed)
+        except (TypeError, ValueError, OverflowError) as e:
+            raise ValueError("[walk] speed must be a positive integer level") from e
+        if isinstance(speed, bool) or speed_level != speed or speed_level < 1:
+            raise ValueError("[walk] speed must be a positive integer level")
         self.walk = {
-            "speed": int(walk.get("speed", 2)),
+            "speed": speed_level,
             "height": float(walk.get("height", 0.036)),
             "forward_x": float(walk.get("forward_x", 0.02)),
             "turn_yaw": float(walk.get("turn_yaw", 5.0)),
@@ -70,6 +77,15 @@ class ElizaBridgeBody(Body):
             "turn_s": float(walk.get("turn_s", 1.0)),
             "heartbeat_s": float(walk.get("heartbeat_s", 0.25)),
         }
+        # Reject walk parameters that cannot move the robot as commanded
+        # before dialing it: a negative forward_x walks "forward" backward,
+        # a negative turn_yaw turns left into a right turn, and a
+        # non-positive heartbeat_s either floods the bridge with walk.set
+        # (0) or raises out of time.sleep inside act() (negative), which
+        # only BridgeError is caught around.
+        for key in ("height", "forward_x", "turn_yaw", "forward_s", "turn_s", "heartbeat_s"):
+            if not math.isfinite(self.walk[key]) or self.walk[key] <= 0:
+                raise ValueError(f"[walk] {key} must be a finite positive number")
         self.actions: dict[str, str | None] = {p: None for p in PRIMITIVES} | cfg.get("actions", {})
         self._halted = threading.Event()
         self._closed = threading.Event()

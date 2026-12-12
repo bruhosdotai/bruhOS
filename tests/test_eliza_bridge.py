@@ -143,3 +143,27 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+@pytest.mark.parametrize("walk", [
+    {"heartbeat_s": 0.0},          # busy-loops walk.set at the bridge
+    {"heartbeat_s": -1.0},         # time.sleep raises out of act()
+    {"heartbeat_s": float("inf")},
+    {"forward_x": -0.02},          # "forward" would walk backward
+    {"forward_x": 0.0},
+    {"turn_yaw": -5.0},            # turn_left would turn right
+    {"height": 0.0},
+    {"speed": 0},
+    {"speed": 2.5},
+    {"speed": True},
+    {"turn_s": 0.0},               # turn would report success without turning
+    {"turn_s": -1.0},
+    {"turn_s": float("inf")},      # turn would never finish on its own
+    {"forward_s": 0.0},
+    {"forward_s": float("nan")},
+])
+def test_walk_config_that_cannot_move_as_commanded_is_rejected(bridge, walk):
+    with pytest.raises(ValueError, match=r"\[walk\]"):
+        _body(bridge, **walk)
+    # Rejected at load, before dialing the robot.
+    assert bridge.commands == []
