@@ -126,6 +126,7 @@ def test_fenced_json_parses():
     "They want to grab the red block.", "He is about to drop it.",
     "She wants to wave.", "They are going to release it.",
     "He can kick the ball.", "She would grab the block.",
+    "She will stand up.", "They are going to get up.",
 ])
 def test_rules_third_person_statement_is_not_a_command(statement):
     assert RulesPlanner().plan(statement, Observation(t=0.0, frame=1), []) == []
@@ -136,6 +137,7 @@ def test_rules_third_person_statement_is_not_a_command(statement):
     ("He needs you to kick the ball.", ["walk_toward", "kick"]),
     ("Can you wave?", ["wave"]), ("Please wave, she will watch.", ["wave"]),
     ("Stop.", ["stop"]), ("He will stop.", ["stop"]),
+    ("Stand up.", ["stand_up"]), ("She wants you to stand up.", ["stand_up"]),
 ])
 def test_rules_relayed_requests_still_plan(instruction, skills):
     plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
