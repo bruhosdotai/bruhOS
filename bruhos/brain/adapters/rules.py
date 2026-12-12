@@ -65,6 +65,13 @@ class RulesPlanner(Planner):
         obj = _target(s)
         if has("pick up", "grab", "take", "get", "hold") and obj:
             return [_c("walk_toward", target=obj), _c("grab")]
+        if obj is not None and (obj == "line" or obj.endswith("_line")) and has(
+                "walk", "go", "come", "approach", "move", "look", "face", "turn",
+                "find", "where", "locate", "search", "detect", "see"):
+            # The floor tape is a LineReading, never a Detection, so a scan
+            # for it can only turn a full revolution and fail. Following it
+            # (handled above) is the one thing the skills can do with it.
+            return []
         if has("walk", "go", "come", "approach", "move") and obj:
             return [_c("walk_toward", target=obj)]
         if has("look", "face", "turn") and obj:
