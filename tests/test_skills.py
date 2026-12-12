@@ -40,3 +40,10 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+def test_non_string_target_rejected_not_stringified():
+    for bad in (None, ["red_block"], {"name": "red_block"}, 123):
+        with pytest.raises(SkillError, match="expected str"):
+            validate(SkillCall("look_at", {"target": bad}))
+        
