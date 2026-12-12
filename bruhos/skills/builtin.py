@@ -17,14 +17,14 @@ def _fallen(obs: Observation) -> Outcome | None:
     return None
 
 
-def _refused(ctx: SkillContext, primitive: str) -> Outcome:
+def _refused(ctx: SkillContext, primitive: str, detail: str | None = None) -> Outcome:
     """A primitive the body would not run is never a success: report the fall or stop behind it."""
     obs = ctx.body.observe()
     if (f := _fallen(obs)):
         return f
     if ctx.should_stop():
         return Outcome(Status.STOPPED, "stop requested")
-    return Outcome(Status.FAILED, f"body could not run {primitive}")
+    return Outcome(Status.FAILED, detail or f"body could not run {primitive}")
 
 
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
@@ -157,7 +157,7 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
 def grab(ctx: SkillContext, args: dict) -> Outcome:
     if not ctx.body.act("grab"):
         obs = ctx.body.observe()
-        return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")
+        return _refused(ctx, "grab", "nothing in reach" if not obs.holding else "hand full")
     obs = ctx.body.observe()
     return _fallen(obs) or Outcome(Status.OK, f"holding {obs.holding}", {"holding": obs.holding})
 
@@ -167,7 +167,7 @@ def release(ctx: SkillContext, args: dict) -> Outcome:
     before = ctx.body.observe().holding
     if not ctx.body.act("release"):
         obs = ctx.body.observe()
-        return _fallen(obs) or Outcome(Status.FAILED, "hand empty")
+        return _refused(ctx, "release", "hand empty")
     return Outcome(Status.OK, f"released {before}", {"released": before})
 
 
@@ -196,12 +196,12 @@ def stand_up(ctx: SkillContext, args: dict) -> Outcome:
         return Outcome(Status.OK, "already standing")
     front = obs.imu.fell_forward
     order = ["stand_up_front", "stand_up_back"] if front is not False else ["stand_up_back", "stand_up_front"]
-    for prim in order:
-        ctx.body.act(prim)
+    for prim in ([] if ctx.should_stop() else order):
+        ctx.body.act(prim) if not ctx.should_stop() else None
         obs = ctx.body.observe()
         if not obs.imu.fallen:
             return Outcome(Status.OK, f"recovered via {prim}", {"via": prim})
-    return Outcome(Status.FAILED, "could not stand up")
+    return Outcome(Status.STOPPED, "stop requested") if ctx.should_stop() else Outcome(Status.FAILED, "could not stand up")
 
 
 @skill(SkillSpec("stop", "Halt all motion now."))

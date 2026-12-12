@@ -109,3 +109,33 @@ def test_runtime_does_not_mark_a_refused_skill_successful():
     ep = Runtime(body, FixedPlanner([SkillCall("wave")])).run("Wave hello.")
     assert not ep.success
     assert ep.steps[-1].outcome["status"] == Status.FAILED.value
+
+
+def test_grab_refused_by_a_stop_is_stopped_not_failed():
+    body = RefusingBody(refuse={"grab"})
+    body.stop_after_act = True
+    out = run_skill(SkillContext(body, should_stop=lambda: body.halted), SkillCall("grab"))
+    assert out.status is Status.STOPPED
+
+
+def test_release_refused_by_a_stop_is_stopped_not_failed():
+    body = RefusingBody(refuse={"release"})
+    body.stop_after_act = True
+    out = run_skill(SkillContext(body, should_stop=lambda: body.halted), SkillCall("release"))
+    assert out.status is Status.STOPPED
+
+
+def test_stand_up_refused_by_a_stop_is_stopped_not_failed():
+    body = RefusingBody(imu=Imu(fallen=True))
+    body.stop_after_act = True
+    out = run_skill(SkillContext(body, should_stop=lambda: body.halted), SkillCall("stand_up"))
+    assert out.status is Status.STOPPED
+
+
+def test_grab_and_release_refused_without_a_stop_still_fail():
+    out = _run(RefusingBody(refuse={"grab"}), "grab")
+    assert out.status is Status.FAILED
+    assert out.detail in ("nothing in reach", "hand full")
+    out = _run(RefusingBody(refuse={"release"}), "release")
+    assert out.status is Status.FAILED
+    assert out.detail == "hand empty"
