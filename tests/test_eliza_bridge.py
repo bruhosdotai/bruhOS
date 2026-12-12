@@ -143,3 +143,57 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def test_walk_stops_at_configured_duration_not_next_heartbeat(monkeypatch):
+    class FakeTime:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, s):
+            self.now += s
+
+    fake = FakeTime()
+    monkeypatch.setattr("bruhos.body.eliza_bridge.time", fake)
+    body = object.__new__(ElizaBridgeBody)
+    body.walk = {"speed": 2, "height": 0.036, "forward_x": 0.02, "turn_yaw": 5.0,
+                 "forward_s": 0.12, "turn_s": 1.0, "heartbeat_s": 0.05}
+    body._halted = threading.Event()
+    body._deadman = threading.Event()
+    sends = []
+    body._send = lambda command, payload, preempt=False: (
+        sends.append((round(fake.now, 3), command)) or {"ok": True})
+    assert body._walk("forward")
+    assert sends == [(0.0, "walk.set"), (0.0, "walk.command"), (0.05, "walk.set"),
+                     (0.1, "walk.set"), (0.12, "walk.command")]
+
+
+def test_walk_deadline_passing_before_sleep_does_not_raise(monkeypatch):
+    class JumpTime:
+        def __init__(self):
+            self.calls = 0
+
+        def monotonic(self):
+            self.calls += 1
+            # Deadline is set and the loop condition passes at t=0; the clock
+            # then jumps past the deadline before the sleep bound is computed.
+            return 0.0 if self.calls <= 2 else 10.0
+
+        def sleep(self, s):
+            if s < 0:
+                raise ValueError("sleep length must be non-negative")
+
+    monkeypatch.setattr("bruhos.body.eliza_bridge.time", JumpTime())
+    body = object.__new__(ElizaBridgeBody)
+    body.walk = {"speed": 2, "height": 0.036, "forward_x": 0.02, "turn_yaw": 5.0,
+                 "forward_s": 0.12, "turn_s": 1.0, "heartbeat_s": 0.05}
+    body._halted = threading.Event()
+    body._deadman = threading.Event()
+    sends = []
+    body._send = lambda command, payload, preempt=False: (
+        sends.append(command) or {"ok": True})
+    assert body._walk("forward")
+    assert sends == ["walk.set", "walk.command", "walk.command"]
