@@ -56,7 +56,9 @@ class RulesPlanner(Planner):
                 return [_c("walk_toward", target=_target(s) or "ball", stop_distance_m=0.12), _c("kick", foot=foot)]
             return [_c("kick", foot=foot)]
         if has("follow"):
-            return [_c("follow_line")]
+            # follow_line is the only follow skill: "follow the red block" / "follow me"
+            # must not silently become line following.
+             return [_c("follow_line")] if has("line", "tape") else []
         if has("wave", "hello", "hi", "greet", "say hi"):
             return [_c("wave")]
         if has("drop", "release", "let go", "open your hand"):
