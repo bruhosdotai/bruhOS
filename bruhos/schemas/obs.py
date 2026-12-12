@@ -18,10 +18,10 @@ def target_tokens(target: str) -> set[str]:
 
 @dataclass
 class Detection:
-    label: str
-    color: str | None = None
+    label: str  # "block", "box", "ball", "face", ...
+    color: str | None = None  # "red", "blue", ...
+    bearing_deg: float = 0.0  # + left, - right, relative to heading
     distance_m: float | None = None
-    bearing_deg: float = 0.0
     confidence: float = 1.0
 
     @property
