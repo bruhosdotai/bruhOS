@@ -13,6 +13,11 @@ class TraceWriter:
         self.root = Path(root)
 
     def write(self, ep: Episode) -> Path:
+        # episode_id names one directory under the root; anything that is
+        # not a single path component would write outside the trace root.
+        if (not ep.episode_id or ep.episode_id in {".", ".."}
+                or "/" in ep.episode_id or "\\" in ep.episode_id):
+            raise ValueError(f"invalid episode_id: {ep.episode_id!r}")
         d = self.root / ep.episode_id
         d.mkdir(parents=True, exist_ok=True)
         with (d / "steps.jsonl").open("w") as f:
