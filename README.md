@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://bruhos.ai"><img src="docs/assets/eyes.jpg" width="800" alt="bruhos.ai — behind every robot, someone is listening" /></a>
+  <a href="https://bruhos.ai"><img src="docs/assets/bruhos-site.jpg" width="800" alt="bruhos.ai — the OS that stands next to the robot" /></a>
 </p>
 
 <h1 align="center">bruhOS</h1>
