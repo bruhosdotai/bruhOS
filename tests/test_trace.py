@@ -85,3 +85,22 @@ def test_writer_refuses_a_linked_trace_file(tmp_path, name):
     assert victim.read_text() == "sentinel\n"
     other = "episode.json" if name == "steps.jsonl" else "steps.jsonl"
     assert not (d / other).exists()
+
+
+@pytest.mark.parametrize("name", ["steps.jsonl", "episode.json"])
+def test_writer_refuses_a_hardlinked_trace_file(tmp_path, name):
+    import os
+    ep = _episode()
+    d = tmp_path / ep.episode_id
+    d.mkdir()
+    victim = tmp_path / "victim"
+    victim.write_text("sentinel\n")
+    try:
+        os.link(victim, d / name)
+    except (OSError, NotImplementedError):
+        pytest.skip("hardlinks not available on this platform")
+    with pytest.raises(ValueError, match="linked file"):
+        TraceWriter(tmp_path).write(ep)
+    assert victim.read_text() == "sentinel\n"
+    other = "episode.json" if name == "steps.jsonl" else "steps.jsonl"
+    assert not (d / other).exists()
