@@ -51,6 +51,41 @@ class ColorBlobDetector:
     size_m: float = 0.04                 # TonyPi tabletop blocks are ~4 cm
     min_area_px: int = 300
 
+    def __post_init__(self) -> None:
+        # The HSV calibration comes from operator config ([perception] hsv in
+        # configs/*.toml). A malformed range used to surface only inside
+        # detect(): a non-dict or wrong-shaped value crashed observe(), and
+        # an inverted or out-of-gamut range silently produced an empty mask,
+        # so the robot simply never saw that color. Fail at load instead.
+        if isinstance(self.size_m, bool) or not isinstance(self.size_m, (int, float)) \
+                or not math.isfinite(self.size_m) or self.size_m <= 0:
+            raise ValueError(f"detector size_m must be a positive number, got {self.size_m!r}")
+        if isinstance(self.min_area_px, bool) or not isinstance(self.min_area_px, (int, float)) \
+                or not math.isfinite(self.min_area_px) or self.min_area_px < 0:
+            raise ValueError(f"detector min_area_px must be >= 0, got {self.min_area_px!r}")
+        if not isinstance(self.hsv, dict) or not self.hsv:
+            raise ValueError(f"detector hsv must be a non-empty mapping of color to ranges, got {self.hsv!r}")
+        for color, ranges in self.hsv.items():
+            if not isinstance(color, str) or not color:
+                raise ValueError(f"detector hsv color names must be non-empty strings, got {color!r}")
+            if not isinstance(ranges, (list, tuple)) or not ranges:
+                raise ValueError(f"detector hsv[{color!r}] must be a non-empty list of (lo, hi) ranges")
+            for bounds in ranges:
+                if not isinstance(bounds, (list, tuple)) or len(bounds) != 2:
+                    raise ValueError(f"detector hsv[{color!r}] range must be a (lo, hi) pair, got {bounds!r}")
+                lo, hi = bounds
+                for name, triple in (("lo", lo), ("hi", hi)):
+                    if not isinstance(triple, (list, tuple)) or len(triple) != 3 or any(
+                            isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                            for v in triple):
+                        raise ValueError(
+                            f"detector hsv[{color!r}] {name} must be three numbers (H, S, V), got {triple!r}")
+                for channel, cap in enumerate((180, 255, 255)):  # OpenCV HSV gamut
+                    if not 0 <= lo[channel] <= hi[channel] <= cap:
+                        raise ValueError(
+                            f"detector hsv[{color!r}] channel {channel} must satisfy "
+                            f"0 <= lo <= hi <= {cap}, got lo={lo[channel]!r} hi={hi[channel]!r}")
+
     def detect(self, frame) -> list[Detection]:
         import cv2
         import numpy as np
