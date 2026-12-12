@@ -73,9 +73,17 @@ class TonyPiBody(Body):
         objects, line = [], LineReading()
         if self.cap is not None:
             ok, frame = self.cap.read()
-            if ok:
-                objects = self.detector.detect(frame)
-                line = self.line.read(frame)
+            if not ok or frame is None:
+                # An enabled camera that stops delivering frames (unplugged,
+                # wedged driver) must not masquerade as an empty scene:
+                # skills would scan and walk against a fabricated world.
+                # Fail like an IMU read error instead. A camera disabled in
+                # config (cap is None) still observes without objects.
+                raise RuntimeError("camera frame read failed; check the camera "
+                                   "connection and [camera].device, or disable "
+                                   "the camera in config")
+            objects = self.detector.detect(frame)
+            line = self.line.read(frame)
         imu = self.imu.read() if self.imu else Imu()
         return Observation(t=round(time.monotonic(), 3), frame=self.frame, objects=objects,
                            imu=imu, line=line, holding=self.holding)
