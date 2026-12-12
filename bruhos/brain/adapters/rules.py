@@ -40,6 +40,22 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A hypothetical ("Imagine you wave", "Pretend to kick the ball",
+        # "What if you drop it?") describes an imagined action, not a
+        # command to do it now; the bare verb in it must not plan, least
+        # of all a release. Anchored at the start and requiring an action
+        # verb right after the marker (optional that/subject/to), so
+        # scene-setting followed by a real command ("Imagine a red
+        # block, then wave") still plans, and after stop/stand-up so
+        # "Imagine you stop" still halts.
+        if re.match(r"\s*(?:imagine|pretend|suppose|hypothetically|what if) "
+                    r"(?:that )?(?:(?:you|i|we|he|she|they) )?(?:to )?"
+                    r"(?:wave|kick|grab|take|get|hold|pick|drop|release|"
+                    r"follow|walk|go|come|approach|move|look|face|turn|"
+                    r"find|locate|search|detect|put|place|bring|carry|"
+                    r"throw|greet|let)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
