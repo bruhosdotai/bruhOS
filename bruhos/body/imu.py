@@ -21,13 +21,14 @@ class MPU6050:
         self.forward_sign = forward_sign      # flip if the board is mounted reversed
         self.bus.write_byte_data(self.addr, PWR_MGMT_1, 0)
 
-    def _word(self, reg: int) -> int:
-        hi, lo = self.bus.read_i2c_block_data(self.addr, reg, 2)
-        v = (hi << 8) | lo
-        return v - 65536 if v > 32767 else v
-
     def read(self) -> Imu:
-        ax, ay, az = (self._word(ACCEL_XOUT_H + 2 * i) / ACCEL_SCALE for i in range(3))
+        raw = self.bus.read_i2c_block_data(self.addr, ACCEL_XOUT_H, 6)
+        if len(raw) != 6:
+            raise OSError(f"short accelerometer read: {len(raw)} bytes")
+        ax, ay, az = (
+            int.from_bytes(raw[i : i + 2], "big", signed=True) / ACCEL_SCALE
+            for i in (0, 2, 4)
+        )
         roll = math.degrees(math.atan2(ay, az))
         pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az))) * self.forward_sign
         fallen = abs(pitch) > self.fall_deg or abs(roll) > self.fall_deg
