@@ -57,7 +57,7 @@ class RulesPlanner(Planner):
             return [_c("kick", foot=foot)]
         if has("follow"):
             return [_c("follow_line")]
-        if has("wave", "hello", "hi", "greet", "say hi"):
+        if has("wave", "hello", "hi", "greet", "say hi", "goodbye", "bye"):
             return [_c("wave")]
         if has("drop", "release", "let go", "open your hand"):
             return [_c("release")]
