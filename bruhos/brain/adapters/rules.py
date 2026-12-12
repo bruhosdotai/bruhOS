@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A spatial qualifier ("the block on the left", "the red block
+        # behind the box", "the ball on the right") picks one instance by
+        # location, but the target string ("block", "red_block") cannot
+        # carry it: planning a generic grab/kick/walk could act on a
+        # different object (and "on the right" even flips the kick foot)
+        # and report success. No plan is the honest outcome.
+        if re.search(r"\b(blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?)\s+"
+                     r"(?:on\s+the\s+(?:left|right|table|floor|ground|shelf)|behind|"
+                     r"in\s+front\s+of|beside|next\s+to|near)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
