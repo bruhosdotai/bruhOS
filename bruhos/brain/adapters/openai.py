@@ -6,6 +6,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from typing import Any, Callable
 
 from bruhos._net import require_secure
@@ -58,6 +59,9 @@ class OpenAICompatPlanner(Planner):
                  api_key_env: str = "OPENAI_API_KEY", timeout: float = 20.0, json_mode: bool = True,
                  transport: Transport | None = None, allow_insecure: bool = False):
         self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+        parts = urlsplit(self.base_url)
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
+            raise ValueError(f"base_url must be an http(s) URL with a host and no query/fragment, got {self.base_url!r}")
         self.model = model or os.environ.get("BRUHOS_LLM_MODEL") or "gpt-4o-mini"
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
         if self.api_key not in PLACEHOLDER_KEYS:

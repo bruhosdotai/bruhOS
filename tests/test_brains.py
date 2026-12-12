@@ -117,3 +117,19 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "ftp://example.com/v1",
+        "file:///tmp/v1",
+        "https://example.com/v1?key=1",
+        "https://example.com/v1#frag",
+        "example.com/v1",
+        "https:///v1",
+    ],
+)
+def test_planner_base_url_must_be_http_with_host(base_url):
+    with pytest.raises(ValueError, match="base_url must be"):
+        OpenAICompatPlanner(base_url=base_url, api_key="dummy")
