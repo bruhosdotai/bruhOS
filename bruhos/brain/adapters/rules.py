@@ -40,6 +40,16 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A first-person statement ("I will wave", "I'm going to drop it",
+        # "Let me kick the ball") says what the speaker will do, not what the
+        # robot should do; the bare verb in it is not a command. Anchored at
+        # the start so "I want you to wave" / "Please wave, I will watch"
+        # still plan, and after stop so "I will stop" still halts.
+        if re.match(r"\s*(?:i (?:will|ll|shall|can|could|should|want to|need to|"
+                    r"have to|got to|gonna)|i (?:am|m|was) (?:going to|gonna|about to)|"
+                    r"let me)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
