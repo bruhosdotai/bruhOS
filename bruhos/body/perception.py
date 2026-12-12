@@ -75,10 +75,12 @@ class ColorBlobDetector:
                 continue
             c = max(contours, key=cv2.contourArea)
             area = cv2.contourArea(c)
-            if area < self.min_area_px:
+            frame_width = frame.shape[1]
+            # min_area_px is tuned at the configured width; contour area scales
+            # with the square of the delivered/configured width ratio.
+            if area < self.min_area_px * (frame_width / self.camera.width) ** 2:
                 continue
             x, y, w, h = cv2.boundingRect(c)
-            frame_width = frame.shape[1]
             out.append(Detection(self.label, color,
                                  round(self.camera.bearing(x + w / 2, frame_width), 2),
                                  self.camera.distance(max(w, h), self.size_m, frame_width),
