@@ -19,6 +19,17 @@ PLAN_JSON = {"plan": [{"skill": "detect", "args": {}},
                       {"skill": "release", "args": {}}]}
 
 
+@pytest.mark.parametrize("url", ["ftp://host/plan", "file:///etc/passwd", "ws://host/plan", "host/plan", "https:///plan"])
+def test_lerobot_policy_rejects_non_http_url(url):
+    with pytest.raises(ValueError, match="must be an http"):
+        LeRobotPolicyPlanner(url=url)
+
+
+def test_lerobot_policy_keeps_query_string():
+    planner = LeRobotPolicyPlanner(url="http://127.0.0.1:8100/plan?x=1")
+    assert planner.url.endswith("?x=1")
+
+
 def fake_chat(captured):
     def transport(url, headers, body, timeout):
         captured.append((url, headers, json.loads(body)))
