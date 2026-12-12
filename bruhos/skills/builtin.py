@@ -79,7 +79,9 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
         d = obs.find(target)
         if d is None:
             return Outcome(Status.FAILED, f"lost {target}")
-        if abs(d.bearing_deg) <= AIM_DEG:
+        # A body cannot aim finer than half its turn step; a fixed tolerance below
+        # that makes coarse bodies oscillate around the target until timeout.
+        if abs(d.bearing_deg) <= max(AIM_DEG, ctx.body.turn_step_deg / 2):
             return Outcome(Status.OK, f"facing {d.name}", {"bearing_deg": d.bearing_deg})
         prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
         if not ctx.body.act(prim):
@@ -93,6 +95,9 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
                   "stop_distance_m": Arg(float, default=0.1)}, positional="target"))
 def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
     target, stop_at = args["target"], args["stop_distance_m"]
+    # A body cannot aim finer than half its turn step; scale the walk
+    # tolerance so coarse bodies walk instead of oscillating (see look_at).
+    WALK_AIM_DEG = max(globals()["WALK_AIM_DEG"], ctx.body.turn_step_deg / 2)
     err, obs = _scan(ctx, target)
     if err:
         return err
