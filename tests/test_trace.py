@@ -1,7 +1,7 @@
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
-from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
+from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, SKILL_INDEX, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
 
 
@@ -45,5 +45,6 @@ def test_lerobot_frames_match_features():
     for i, f in enumerate(frames):
         assert len(f["observation.state"]) == LEROBOT_FEATURES["observation.state"]["shape"][0]
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
+        assert SKILL_INDEX[f["bruhos.call"]["skill"]] == f["action"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
