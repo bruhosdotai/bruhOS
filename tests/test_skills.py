@@ -35,6 +35,11 @@ def test_shorthand_parse():
     assert parse_call("walk_toward(red_block)", pos) == SkillCall("walk_toward", {"target": "red_block"})
     assert parse_call("kick(foot=left)", pos) == SkillCall("kick", {"foot": "left"})
     assert parse_call("detect", pos) == SkillCall("detect", {})
+    # A trailing comma is an empty argument, not a blank value overwriting the real one.
+    with pytest.raises(ValueError, match="empty argument"):
+        parse_call("walk_toward(red_block,)", pos)
+    with pytest.raises(ValueError, match="empty argument"):
+        parse_call("kick(foot=left,)", pos)
 
 
 def test_catalog_hash_stable():
