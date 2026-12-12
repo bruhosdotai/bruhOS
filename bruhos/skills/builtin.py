@@ -155,6 +155,11 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
 
 @skill(SkillSpec("grab", "Close the hand on the object in reach."))
 def grab(ctx: SkillContext, args: dict) -> Outcome:
+    before = ctx.body.observe()
+    if (f := _fallen(before)):
+        return f
+    if before.holding:
+        return Outcome(Status.FAILED, "hand full")
     if not ctx.body.act("grab"):
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")

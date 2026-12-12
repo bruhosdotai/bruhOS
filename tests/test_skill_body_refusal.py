@@ -163,3 +163,8 @@ def test_release_reports_a_fall_during_the_primitive():
 def test_release_succeeds_when_the_hand_empties():
     out = _run(HandBody(holding="red_block", after=None), "release")
     assert out.status is Status.OK and out.data == {"released": "red_block"}
+
+
+def test_grab_fails_when_the_hand_is_already_full():
+    out = _run(HandBody(holding="red_block", after="red_block"), "grab")
+    assert out.status is Status.FAILED and out.detail == "hand full"
