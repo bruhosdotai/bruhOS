@@ -61,6 +61,11 @@ def plan_schema(catalog: list[dict[str, Any]]) -> dict[str, Any]:
         props: dict[str, Any] = {}
         for name, a in spec["args"].items():
             p: dict[str, Any] = {"type": _JSON_TYPES.get(a["type"], "string")}
+            if p["type"] == "string":
+                # No catalog string arg is meaningful empty: a constrained
+                # target="" would scan a full revolution for nothing (and
+                # detect(target="") silently degrades to a plain report).
+                p["minLength"] = 1
             if "choices" in a:
                 p["enum"] = a["choices"]
             props[name] = p
