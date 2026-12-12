@@ -27,6 +27,9 @@ class GR00TS2Planner(Planner):
     version = "groot_s2-stub-0.1"
 
     def __init__(self, reasoner: Reasoner | None = None, frame_provider: Callable[[], bytes | None] | None = None):
+        for name, fn in (("reasoner", reasoner), ("frame_provider", frame_provider)):
+            if fn is not None and not callable(fn):
+                raise ValueError(f"{name} must be callable or None, got {fn!r}")
         self.reasoner = reasoner
         self.frame_provider = frame_provider
 
