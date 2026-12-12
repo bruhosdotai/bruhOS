@@ -104,7 +104,13 @@ class TonyPiBody(Body):
         if stop:
             stop()
         if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+            threading.Thread(target=self._stand_after_halt, daemon=True).start()
+
+    def _stand_after_halt(self) -> None:
+        # Serialize with act(): the stand group must not enter the SDK while a
+        # primitive that halt() interrupted is still inside runActionGroup.
+        with self._lock:
+            self.agc.runActionGroup(self.actions["stand"])
 
     def resume(self) -> None:
         self._halted.clear()
