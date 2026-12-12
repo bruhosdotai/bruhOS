@@ -1,5 +1,8 @@
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Episode
 from bruhos.sim.kinematic import SimBody
 from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
@@ -47,3 +50,14 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+@pytest.mark.parametrize("kwargs", [{"episode_index": -1}, {"episode_index": True},
+                                    {"episode_index": 1.5}, {"start_index": -1},
+                                    {"start_index": "3"}])
+def test_lerobot_frames_reject_invalid_indices(kwargs):
+    # episode_index/index are int64 dataset columns: a negative, bool, float or
+    # string index must fail here, not land in the exported frames.
+    ep = Episode("e", "wave", "rules", "sim", 0.0)
+    with pytest.raises(ValueError, match="non-negative int"):
+        to_lerobot_frames(ep, **kwargs)
