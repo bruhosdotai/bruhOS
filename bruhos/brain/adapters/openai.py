@@ -7,6 +7,7 @@ import os
 import urllib.error
 import urllib.request
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from bruhos._net import require_secure
 from bruhos.brain.base import Planner, parse_plan
@@ -74,8 +75,13 @@ class OpenAICompatPlanner(Planner):
         raw_base = base_url if base_url is not None else os.environ.get(
             "BRUHOS_LLM_BASE_URL", "https://api.openai.com/v1")
         self.base_url = _clean_setting("base_url", raw_base).rstrip("/")
-        if not self.base_url:
-            raise ValueError(f"base_url must be a non-blank string, got {raw_base!r}")
+        parsed = urlparse(self.base_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            # "http://", "https:///" and friends survive the blank check as
+            # "http:" yet name no host; on the placeholder-key path the
+            # cleartext guard is skipped, so they would only fail at the
+            # first request instead of naming base_url at construction.
+            raise ValueError(f"base_url must be an http(s) URL with a host, got {raw_base!r}")
         raw_model = model if model is not None else os.environ.get("BRUHOS_LLM_MODEL", "gpt-4o-mini")
         self.model = _clean_setting("model", raw_model)
         raw_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
