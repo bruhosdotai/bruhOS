@@ -50,3 +50,22 @@ def test_blank_paths_fail_through_main(tmp_path, monkeypatch):
         main(["run", "Wave hello.", "--traces", ""])
     with pytest.raises(ValueError, match="trace root"):
         main(["dashboard", "--traces", ""])
+
+
+@pytest.mark.parametrize("section", [False, "traces", 123, ["root"]])
+def test_scalar_trace_section_is_rejected(section):
+    # trace = false used to raise AttributeError from .get on the scalar.
+    with pytest.raises(ValueError, match=r"\[trace\] must be a table"):
+        _traces_root(None, {"trace": section})
+
+
+def test_dashboard_absent_traces_matches_serve_default():
+    # cmd_dashboard passes _traces_root(a.traces, {}); with no --traces the
+    # argparse default ("traces") and serve()'s own default must agree.
+    import inspect
+
+    from bruhos.dashboard import serve
+
+    assert inspect.signature(serve).parameters["root"].default == "traces"
+    assert _traces_root(None, {}) == "traces"
+    assert _traces_root("traces", {}) == "traces"
