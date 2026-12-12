@@ -59,6 +59,11 @@ class ElizaBridgeBody(Body):
         self.timeout = float(body.get("timeout_s", 5.0))
         self.fall_deg = float(body.get("fall_deg", 55.0))
         self.forward_sign = int(body.get("forward_sign", 1))
+        if self.forward_sign not in (1, -1):
+            # observe() multiplies pitch by forward_sign, so any other
+            # magnitude would scale pitch_deg and the fall threshold
+            # (0 would disable fall detection entirely).
+            raise ValueError(f"forward_sign must be 1 or -1, got {self.forward_sign!r}")
         self.allow_insecure = bool(body.get("allow_insecure", False))
         walk = cfg.get("walk", {})
         self.walk = {
