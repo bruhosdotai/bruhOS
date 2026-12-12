@@ -32,7 +32,7 @@ class _Mask:
         return self
 
 
-def _fake_cv2_numpy(monkeypatch):
+def _fake_cv2_numpy(monkeypatch, contour_area=6400.0, bounding_rect=(600, 200, 80, 80)):
     """Minimal cv2/numpy stand-ins: one red blob centred in a 1280-wide frame."""
     cv2 = types.SimpleNamespace(
         COLOR_BGR2HSV=1, MORPH_OPEN=2, RETR_EXTERNAL=3, CHAIN_APPROX_SIMPLE=4,
@@ -41,8 +41,8 @@ def _fake_cv2_numpy(monkeypatch):
         inRange=lambda hsv, lo, hi: _Mask(),
         morphologyEx=lambda mask, op, kernel: mask,
         findContours=lambda mask, mode, method: ([object()], None),
-        contourArea=lambda c: 6400.0,
-        boundingRect=lambda c: (600, 200, 80, 80),   # centre x=640 of 1280
+        contourArea=lambda c: contour_area,
+        boundingRect=lambda c: bounding_rect,   # default centre x=640 of 1280
     )
     np = types.SimpleNamespace(
         uint8="uint8",
@@ -63,3 +63,18 @@ def test_detector_reads_pixels_in_the_delivered_frame(monkeypatch):
     assert det.bearing_deg == 0.0                  # dead centre, not hard right
     focal = 640 / math.tan(math.radians(31.0))
     assert det.distance_m == round(0.04 * focal / 80, 3)
+
+
+def test_min_area_scales_with_delivered_frame_width(monkeypatch):
+    # min_area_px=300 is tuned at the configured 640 width. At 1280 the same
+    # angular size has 4x the pixel area (threshold 1200), so a 600 px noise
+    # blob -- between the unscaled and scaled thresholds -- must be rejected.
+    _fake_cv2_numpy(monkeypatch, contour_area=600.0)
+    detector = ColorBlobDetector(camera=CameraModel(width=640, height=480, hfov_deg=62.0),
+                                 hsv={"red": [((0, 0, 0), (1, 1, 1))]})
+    assert detector.detect(types.SimpleNamespace(shape=(480, 1280, 3))) == []
+    # At 320 the threshold scales down to 75, so a 100 px block -- also between
+    # the scaled and unscaled thresholds -- is a real detection, not rejected.
+    _fake_cv2_numpy(monkeypatch, contour_area=100.0, bounding_rect=(140, 200, 40, 40))
+    (det,) = detector.detect(types.SimpleNamespace(shape=(240, 320, 3)))
+    assert det.bearing_deg == 0.0                  # centre x=160 of 320
