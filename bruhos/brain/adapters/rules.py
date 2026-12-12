@@ -37,6 +37,21 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A third-person statement ("She will wave", "He is about to drop
+        # it") says what someone else will do, not what the robot should
+        # do; the bare verb in it is not a command. Anchored at the start
+        # so a relayed request ("She wants you to wave") and a trailing
+        # aside ("Please wave, she will watch") still plan. "ll"/"d"/"s"/"re"
+        # cover the normalized "they'll"/"he'd"/"she's"/"they're". After stop so
+        # "He will stop" still halts, before stand-up so "She will stand
+        # up" is not obeyed.
+        if re.match(r"\s*(?:he|she|they) (?:will|ll|would|d|can|could|"
+                    r"should|must|might|may|wants to|want to|needs to|"
+                    r"need to|has to|have to|"
+                    r"(?:is|are|s|re) (?:going to|gonna|about to))\b", s):
+            return []
+
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
