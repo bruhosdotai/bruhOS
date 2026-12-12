@@ -47,6 +47,14 @@ def test_swapping_brain_keeps_skill_names(brain):
     assert "in_box:red_block" in body.world.events
 
 
+def test_lfm3_omni_empty_catalog_schema_forbids_all_calls():
+    schema = plan_schema([])
+    assert schema["properties"]["plan"]["items"] is False
+    cap = []
+    LFM3OmniPlanner(transport=fake_chat(cap)).plan("Wave.", SimBody().observe(), [])
+    assert cap[0][2]["response_format"]["type"] == "json_schema"
+
+
 def test_openai_request_shape():
     cap = []
     OpenAICompatPlanner(base_url="https://h/v1", model="m", api_key="k", transport=fake_chat(cap)).plan(
