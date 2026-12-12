@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bruhos.schemas import Observation, Outcome, Status
+from bruhos.schemas import Observation, Outcome, Status, target_tokens
 
 from .registry import Arg, SkillContext, SkillSpec, skill
 
@@ -18,10 +18,9 @@ def _fallen(obs: Observation) -> Outcome | None:
 
 
 def _has_target_tokens(target: str) -> bool:
-    # Mirror Detection.matches: a target with no tokens left after dropping
-    # separators and filler words can never match any detection.
-    return any(t and t not in {"the", "one"}
-               for t in (p.strip() for p in target.lower().replace("-", "_").split("_")))
+    # Share Detection.matches' tokeniser: a target with no tokens left after
+    # dropping separators and filler words can never match any detection.
+    return bool(target_tokens(target))
 
 
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
