@@ -17,10 +17,11 @@ PROFILE = {"profile": {"actions": {"groups": {"stand": {"duration_s": 0.2}, "wav
 class FakeBridge:
     """Speaks the eliza_robot command-envelope protocol on a local port."""
 
-    def __init__(self, imu_pitch=0.0, deadman_after=None):
+    def __init__(self, imu_pitch=0.0, deadman_after=None, ok=True):
         self.commands: list[tuple[str, dict]] = []
         self.imu_pitch = imu_pitch
         self.deadman_after = deadman_after
+        self.ok = ok
         self.server = serve(self._handle, "127.0.0.1", 0)
         self.url = f"ws://127.0.0.1:{self.server.socket.getsockname()[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -38,7 +39,7 @@ class FakeBridge:
             self.commands.append((msg["command"], msg["payload"]))
             data = PROFILE if msg["command"] == "profile.describe" else {}
             ws.send(json.dumps({"type": "response", "request_id": msg["request_id"], "timestamp": "t",
-                                "ok": True, "backend": "fake", "message": "ok", "data": data}))
+                                "ok": self.ok, "backend": "fake", "message": "ok", "data": data}))
             if msg["command"] == "action.play" and self.deadman_after is not None:
                 time.sleep(self.deadman_after)
                 self._event(ws, "safety.deadman_triggered", {"age_sec": 1.0})
@@ -135,6 +136,17 @@ def test_fall_detected_from_bridge_imu():
     assert obs.find("red") is not None
     body.close()
     bridge.close()
+
+
+def test_string_false_ok_is_not_success():
+    bridge = FakeBridge(ok="false")
+    body = _body(bridge)
+    try:
+        assert not body.act("wave")
+        assert not body.act("forward")
+    finally:
+        body.close()
+        bridge.close()
 
 
 def test_runtime_runs_on_bridge(bridge):
