@@ -47,8 +47,8 @@ class RulesPlanner(Planner):
         # would you stop?" still halts, before stand-up so "Why will you
         # stand up?" is not obeyed. Progressive "-ing" forms included so
         # "Why are you dropping it?" is covered explicitly too.
-        if re.match(r"\s*why (?:do|does|will|would|can|could|should|must|"
-                    r"are|is) (?:i|you|we|one|he|she|they) "
+        if re.match(r"\s*why (?:do|does|did|will|would|can|could|should|must|"
+                    r"are|is|was|were) (?:i|you|we|one|he|she|they) "
                     r"(?:(?:going to|gonna|about to|want to|wants to|"
                     r"need to|needs to) )?"
                     r"(?:wave|kick|grab|drop|release|put|place|bring|move|"
