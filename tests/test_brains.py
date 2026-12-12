@@ -8,7 +8,9 @@ from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,22 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("instruction,plan", [
+    ("Grab the block on the left.", []),
+    ("Grab the red block behind the box.", []),
+    ("Kick the ball on the right.", []),
+    ("Walk to the box next to the ball.", []),
+    ("Pick up the cube near the bin.", []),
+    ("Put the block in the box on the left.", []),
+    ("Grab the block on the table.", []),
+    ("Grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
+    ("Grab a block.", ["walk_toward(target=block)", "grab()"]),
+    ("Kick the ball with your left foot.",
+     ["walk_toward(target=ball, stop_distance_m=0.12)", "kick(foot=left)"]),
+    ("Walk to the box.", ["walk_toward(target=box)"]),
+])
+def test_rules_spatially_qualified_target_is_not_a_single_plan(instruction, plan):
+    calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [str(c) for c in calls] == plan
