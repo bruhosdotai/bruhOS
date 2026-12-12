@@ -40,6 +40,25 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # An ordinal/superlative/comparative selector ("grab the first
+        # block", "kick the nearest ball", "the other block") picks one
+        # instance out of several, but a target string like "block" or
+        # "red_block" cannot carry that distinction: planning anyway
+        # would act on an arbitrary instance and could report success
+        # for the wrong object. No plan is the honest outcome. (A
+        # leading "first" adverb -- "First grab the red block" -- does
+        # not match: the selector must directly precede the noun, with
+        # only color/size modifiers between.)
+        if re.search(r"\b(?:the\s+|a\s+|an\s+)?"
+                     r"(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last|"
+                     r"leftmost|rightmost|nearest|closest|farthest|furthest|biggest|smallest|"
+                     r"largest|tallest|shortest|heaviest|lightest|bigger|smaller|larger|closer|"
+                     r"farther|further|heavier|lighter|taller|shorter|nearer|other)\s+"
+                     r"(?:(?:red|blue|green|yellow|black|white|orange|purple|"
+                     r"big|small|large|little|tiny|huge)\s+){0,2}"
+                     r"(?:blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?|lines?)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
