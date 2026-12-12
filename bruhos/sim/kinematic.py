@@ -78,6 +78,11 @@ class SimBody(Body):
         self.world = world or World.tabletop()
         self.fall_prob = fall_prob
         self.falls_at = set(falls_at or ())
+        # falls_at counts locomotion steps from 1 (act() increments before
+        # testing membership), so 0, negatives, fractions, bools and strings
+        # can never trigger: reject them instead of silently never falling.
+        if any(type(n) is not int or n < 1 for n in self.falls_at):
+            raise ValueError(f"falls_at must contain positive integers, got {sorted(map(repr, self.falls_at))}")
         self.rng = random.Random(seed)
         self.t = 0.0
         self.frame = 0
