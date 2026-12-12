@@ -22,6 +22,7 @@ class Arg:
     required: bool = False
     choices: tuple[Any, ...] | None = None
     default: Any = None
+    minimum: float | None = None
     doc: str = ""
 
 
@@ -40,6 +41,7 @@ class SkillSpec:
                 k: {"type": a.type.__name__, "required": a.required,
                     **({"choices": list(a.choices)} if a.choices else {}),
                     **({"default": a.default} if a.default is not None else {}),
+                    **({"minimum": a.minimum} if a.minimum is not None else {}),
                     **({"doc": a.doc} if a.doc else {})}
                 for k, a in self.args.items()
             },
