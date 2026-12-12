@@ -43,6 +43,7 @@ class TonyPiBody(Body):
         self.action_path = body.get("action_path")
         self._lock = threading.Lock()
         self._halted = threading.Event()
+        self._closed = threading.Event()
         self.frame = 0
         self.holding: str | None = None
         self._last_seen: dict[str, Any] = {}
@@ -81,12 +82,17 @@ class TonyPiBody(Body):
                            imu=imu, line=line, holding=self.holding)
 
     def act(self, primitive: str) -> bool:
-        if self._halted.is_set():
+        if self._halted.is_set() or self._closed.is_set():
             return False
         group = self.actions.get(primitive)
         if not group:
             return False
         with self._lock:
+            if self._closed.is_set():
+                # close() landed while this call waited for the lock; the
+                # camera/IMU are released, so running the group would move
+                # the robot blind.
+                return False
             kw = {"path": self.action_path} if self.action_path else {}
             try:
                 self.agc.runActionGroup(group, **kw)
@@ -103,13 +109,19 @@ class TonyPiBody(Body):
         stop = getattr(self.agc, "stopAction", None) or getattr(self.agc, "stop_action_group", None)
         if stop:
             stop()
-        if self.actions.get("stand"):
+        # Stopping is still safe after close(); the stand group is motion,
+        # and after close() it would run with the sensors released, so skip it.
+        if self.actions.get("stand") and not self._closed.is_set():
             threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
 
     def resume(self) -> None:
-        self._halted.clear()
+        if not self._closed.is_set():
+            self._halted.clear()
 
     def close(self) -> None:
+        if self._closed.is_set():
+            return
+        self._closed.set()
         if self.cap is not None:
             self.cap.release()
         if self.imu:
