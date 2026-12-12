@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from bruhos.schemas import Episode, Step
@@ -11,6 +12,9 @@ from bruhos.schemas import Episode, Step
 class TraceWriter:
     def __init__(self, root: str | Path = "traces"):
         self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        if not os.access(self.root, os.W_OK):
+            raise PermissionError(f"trace root is not writable: {self.root}")
 
     def write(self, ep: Episode) -> Path:
         d = self.root / ep.episode_id
