@@ -36,6 +36,8 @@ def _brain(name: str | None, cfg: dict[str, Any]):
 
 
 def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
+    if name != "sim" and (fall_prob or seed):
+        raise SystemExit("--fall-prob and --seed only apply to the sim body")
     if name == "sim":
         from bruhos.sim.kinematic import SimBody
         return SimBody(fall_prob=fall_prob, seed=seed)
