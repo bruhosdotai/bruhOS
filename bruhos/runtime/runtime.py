@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 import threading
 import time
@@ -71,8 +72,8 @@ class Runtime:
 
     def _plan(self, ep: Episode, obs: Observation, history: list[dict[str, Any]] | None) -> list[SkillCall] | None:
         try:
-            raw = (self.brain.replan(ep.instruction, obs, CATALOG, history) if history
-                   else self.brain.plan(ep.instruction, obs, CATALOG))
+            raw = (self.brain.replan(ep.instruction, obs, copy.deepcopy(CATALOG), history) if history
+                   else self.brain.plan(ep.instruction, obs, copy.deepcopy(CATALOG)))
             plan = [validate(c) for c in raw]
         except (SkillError, IntegrationError, ValueError) as e:
             self._record(ep, "rejected", SkillCall("plan", {"error": type(e).__name__}),
