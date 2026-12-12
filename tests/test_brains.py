@@ -117,3 +117,9 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("fence", ["```JSON", "``` json", "~~~json"])
+def test_json_fence_spellings_parse(fence):
+    closing = "~~~" if fence.startswith("~") else "```"
+    assert len(parse_plan(fence + "\n" + json.dumps(PLAN_JSON) + "\n" + closing)) == 5
