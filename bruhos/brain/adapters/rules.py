@@ -51,7 +51,19 @@ class RulesPlanner(Planner):
                     _c("walk_toward", target="box"), _c("release")]
 
         if has("kick"):
-            foot = "left" if has("left") else "right"
+            # A named foot wins over a direction: "right foot to the left" kicks
+            # right-footed. The first named foot that is not negated wins, so
+            # "right foot, not your left foot" and "right foot then your left
+            # foot" both kick right-footed; a lone negated foot means the other.
+            named = [(m.group(1), bool(re.search(r"\b(?:not|never)\s+(?:with\s+)?(?:your\s+|the\s+)?$", s[: m.start()])))
+                     for m in re.finditer(r"\b(left|right) foot\b", s)]
+            chosen = next((f for f, negated in named if not negated), None)
+            if chosen:
+                foot = chosen
+            elif named:
+                foot = "right" if named[0][0] == "left" else "left"
+            else:
+                foot = "left" if has("left") else "right"
             if has("ball"):
                 return [_c("walk_toward", target=_target(s) or "ball", stop_distance_m=0.12), _c("kick", foot=foot)]
             return [_c("kick", foot=foot)]
