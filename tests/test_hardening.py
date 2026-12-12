@@ -72,7 +72,7 @@ def test_real_api_key_is_never_sent_over_plain_http(url):
 
 
 @pytest.mark.parametrize("url", ["https://api.openai.com/v1", "http://127.0.0.1:8000/v1", "http://localhost:8080/v1",
-                                 "http://[::1]:8080/v1"])
+                                 "http://[::1]:8080/v1", "http://localhost.:8080/v1", "http://127.0.0.1.:8000/v1"])
 def test_api_key_allowed_over_tls_or_loopback(url):
     OpenAICompatPlanner(base_url=url, api_key="sk-real")
 
@@ -113,6 +113,6 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
     assert _status(dashboard, host) == 421
 
 
-@pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
+@pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "localhost.:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
