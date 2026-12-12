@@ -17,10 +17,11 @@ PROFILE = {"profile": {"actions": {"groups": {"stand": {"duration_s": 0.2}, "wav
 class FakeBridge:
     """Speaks the eliza_robot command-envelope protocol on a local port."""
 
-    def __init__(self, imu_pitch=0.0, deadman_after=None):
+    def __init__(self, imu_pitch=0.0, deadman_after=None, profile=None):
         self.commands: list[tuple[str, dict]] = []
         self.imu_pitch = imu_pitch
         self.deadman_after = deadman_after
+        self.profile = PROFILE if profile is None else profile
         self.server = serve(self._handle, "127.0.0.1", 0)
         self.url = f"ws://127.0.0.1:{self.server.socket.getsockname()[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -36,7 +37,7 @@ class FakeBridge:
         for raw in ws:
             msg = json.loads(raw)
             self.commands.append((msg["command"], msg["payload"]))
-            data = PROFILE if msg["command"] == "profile.describe" else {}
+            data = self.profile if msg["command"] == "profile.describe" else {}
             ws.send(json.dumps({"type": "response", "request_id": msg["request_id"], "timestamp": "t",
                                 "ok": True, "backend": "fake", "message": "ok", "data": data}))
             if msg["command"] == "action.play" and self.deadman_after is not None:
@@ -135,6 +136,43 @@ def test_fall_detected_from_bridge_imu():
     assert obs.find("red") is not None
     body.close()
     bridge.close()
+
+
+@pytest.mark.parametrize("profile", [
+    {"profile": {"actions": {"groups": {"wave": {"duration_s": "soon"}}}}},
+    {"profile": {"actions": {"groups": {"wave": {"duration_s": float("nan")}}}}},
+    {"profile": {"actions": {"groups": {"wave": {"duration_s": float("inf")}}}}},
+    {"profile": {"actions": {"groups": {"wave": {"duration_s": -1.0}}}}},
+    {"profile": {"actions": {"groups": {"wave": {"duration_s": True}}}}},
+    {"profile": {"actions": {"groups": []}}},
+    {"profile": []},
+    [],
+])
+def test_malformed_action_durations_fall_back_to_the_default_wait(profile):
+    # profile.describe is bridge-supplied data: a duration that is not a
+    # non-negative finite number must not crash construction, make _play return
+    # before the action group has run (nan/negative), or wait forever (inf).
+    # Like a failed profile.describe, it falls back to the default 1 s wait.
+    bridge = FakeBridge(profile=profile)
+    body = _body(bridge)
+    try:
+        assert body.durations == {}
+    finally:
+        body.close()
+        bridge.close()
+
+
+def test_nan_action_duration_waits_the_default_instead_of_returning_at_once():
+    profile = {"profile": {"actions": {"groups": {"wave": {"duration_s": float("nan")}}}}}
+    bridge = FakeBridge(profile=profile)
+    body = _body(bridge)
+    try:
+        start = time.monotonic()
+        assert body.act("wave")
+        assert time.monotonic() - start >= 0.9
+    finally:
+        body.close()
+        bridge.close()
 
 
 def test_runtime_runs_on_bridge(bridge):
