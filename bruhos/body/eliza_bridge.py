@@ -20,7 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from bruhos._net import require_secure
-from bruhos.body.base import PRIMITIVES, Body
+from bruhos.body.base import PRIMITIVES, Body, parse_walk_number
 from bruhos.schemas import Detection, Imu, Observation
 
 WALK_PRIMITIVES = ("forward", "turn_left", "turn_right")
@@ -62,10 +62,15 @@ class ElizaBridgeBody(Body):
         self.allow_insecure = bool(body.get("allow_insecure", False))
         walk = cfg.get("walk", {})
         self.walk = {
-            "speed": int(walk.get("speed", 2)),
-            "height": float(walk.get("height", 0.036)),
-            "forward_x": float(walk.get("forward_x", 0.02)),
-            "turn_yaw": float(walk.get("turn_yaw", 5.0)),
+            # speed/height/forward_x/turn_yaw had no validation at all:
+            # a non-numeric value crashed body load with a bare int()/float()
+            # traceback, and NaN/Inf loaded fine but serialize as invalid
+            # JSON to the bridge. (forward_s/turn_s/heartbeat_s already
+            # have their own range checks.)
+            "speed": int(parse_walk_number(walk.get("speed", 2), "speed")),
+            "height": parse_walk_number(walk.get("height", 0.036), "height"),
+            "forward_x": parse_walk_number(walk.get("forward_x", 0.02), "forward_x"),
+            "turn_yaw": parse_walk_number(walk.get("turn_yaw", 5.0), "turn_yaw"),
             "forward_s": float(walk.get("forward_s", 1.5)),
             "turn_s": float(walk.get("turn_s", 1.0)),
             "heartbeat_s": float(walk.get("heartbeat_s", 0.25)),
