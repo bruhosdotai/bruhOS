@@ -124,7 +124,10 @@ def test_fenced_json_parses():
 @pytest.mark.parametrize("statement", [
     "I will wave.", "I'll kick the ball.", "I'm going to drop the red block.",
     "I want to grab the red block.", "Let me wave.", "I need to kick the ball.",
-    "I can wave.", "I am about to release it.",
+    "I can wave.", "I am about to release it.", "I would drop it.",
+    "I must drop it.", "I might kick the ball.", "I may wave.",
+    "I ought to drop it.", "I'd kick the ball.", "I will stand up.",
+    "Let me get up.",
 ])
 def test_rules_first_person_statement_is_not_a_command(statement):
     assert RulesPlanner().plan(statement, Observation(t=0.0, frame=1), []) == []
@@ -135,6 +138,7 @@ def test_rules_first_person_statement_is_not_a_command(statement):
     ("I need you to kick the ball.", ["walk_toward", "kick"]),
     ("Can you wave?", ["wave"]), ("Please wave, I will watch.", ["wave"]),
     ("Stop.", ["stop"]), ("I will stop.", ["stop"]),
+    ("Stand up.", ["stand_up"]), ("I want you to stand up.", ["stand_up"]),
 ])
 def test_rules_second_person_requests_still_plan(instruction, skills):
     plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
