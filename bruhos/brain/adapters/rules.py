@@ -59,13 +59,14 @@ class RulesPlanner(Planner):
             return [_c("follow_line")]
         if has("wave", "hello", "hi", "greet", "say hi"):
             return [_c("wave")]
-        if has("drop", "release", "let go", "open your hand"):
+        # "drop by X" is a visit, not a release: it falls through to the walk branch below.
+        if has("release", "let go", "open your hand") or (has("drop") and not has("drop by")):
             return [_c("release")]
 
         obj = _target(s)
         if has("pick up", "grab", "take", "get", "hold") and obj:
             return [_c("walk_toward", target=obj), _c("grab")]
-        if has("walk", "go", "come", "approach", "move") and obj:
+        if has("walk", "go", "come", "approach", "move", "drop by") and obj:
             return [_c("walk_toward", target=obj)]
         if has("look", "face", "turn") and obj:
             return [_c("look_at", target=obj)]
