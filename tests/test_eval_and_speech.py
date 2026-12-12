@@ -5,6 +5,7 @@ import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.eval import load_prompts, run_eval
+from bruhos.schemas import Observation
 from bruhos.speech import SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,3 +45,21 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("instruction", [
+    "If you see a red block, wave.",
+    "Wave if you see a red block.",
+    "Unless the box is empty, kick the ball.",
+    "Kick the ball only when you see it.",
+    "When you reach the box, pick up the red block.",
+])
+def test_conditional_instruction_is_not_executed_unconditionally(instruction):
+    assert RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), []) == []
+
+
+def test_unconditional_instruction_still_plans():
+    obs = Observation(t=0.0, frame=1)
+    assert [c.skill for c in RulesPlanner().plan("Wave hello.", obs, [])] == ["wave"]
+    assert [c.skill for c in RulesPlanner().plan("Stop.", obs, [])] == ["stop"]
+    assert [c.skill for c in RulesPlanner().plan("Wave, if you please.", obs, [])] == ["wave"]
