@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A third-person statement ("She will wave", "He is about to drop
+        # it") says what someone else will do, not what the robot should
+        # do; the bare verb in it is not a command. Anchored at the start
+        # so a relayed request ("She wants you to wave") and a trailing
+        # aside ("Please wave, she will watch") still plan, and after stop
+        # so "He will stop" still halts.
+        if re.match(r"\s*(?:he|she|they) (?:will|would|can|could|should|"
+                    r"wants to|want to|needs to|need to|has to|have to|"
+                    r"(?:is|are) (?:going to|gonna|about to))\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
