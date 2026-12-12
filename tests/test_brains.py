@@ -47,6 +47,15 @@ def test_swapping_brain_keeps_skill_names(brain):
     assert "in_box:red_block" in body.world.events
 
 
+def test_openai_list_style_content_parts():
+    def transport(url, headers, body, timeout):
+        parts = [{"type": "text", "text": json.dumps(PLAN_JSON)}]
+        return json.dumps({"choices": [{"message": {"content": parts}}]}).encode()
+    plan = OpenAICompatPlanner(base_url="https://h/v1", api_key="test-key", transport=transport).plan(
+        "Wave.", SimBody().observe(), [])
+    assert [c.skill for c in plan] == ["detect", "walk_toward", "grab", "walk_toward", "release"]
+
+
 def test_openai_request_shape():
     cap = []
     OpenAICompatPlanner(base_url="https://h/v1", model="m", api_key="k", transport=fake_chat(cap)).plan(
