@@ -48,13 +48,36 @@ def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
     raise SystemExit(f"unknown body {name!r} (sim | tonypi | eliza)")
 
 
+def _speech(cfg: dict[str, Any]) -> None:
+    from bruhos.speech import SpeechConfig
+
+    section = cfg.get("speech", {})
+    if not isinstance(section, dict):
+        # A scalar [speech] value (speech = "en" / speech = 123) is a config
+        # typo, not a table: SpeechConfig(**...) on it raised a TypeError
+        # traceback. Same clean usage error as any other config mistake.
+        print(
+            f"bruhos: error: [speech] section must be a table, got {section!r}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    try:
+        # cmd_run constructs SpeechConfig only to validate the section:
+        # the runtime itself never speaks. A typo'd key or a refused
+        # language (e.g. language = "fr" without allow_non_english) raised
+        # a TypeError / ValueError traceback; report it as a usage error.
+        SpeechConfig(**section)
+    except (TypeError, ValueError) as e:
+        print(f"bruhos: error: invalid [speech] config: {e}", file=sys.stderr)
+        raise SystemExit(2)
+
+
 def cmd_run(a: argparse.Namespace) -> int:
     from bruhos.runtime import Runtime
-    from bruhos.speech import SpeechConfig
     from bruhos.trace import LocalSink, SinkDispatcher
 
     cfg = _load_config(a.config)
-    SpeechConfig(**cfg.get("speech", {}))
+    _speech(cfg)
     body = _body(a.body, cfg, a.fall_prob, a.seed)
     sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
     rt = Runtime(body, _brain(a.brain, cfg), sinks)
