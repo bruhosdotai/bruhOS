@@ -44,3 +44,30 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+def test_cmd_eval_exit_code_reflects_results(monkeypatch):
+    import argparse
+
+    from bruhos.cli import cmd_eval
+    from bruhos.eval.runner import EvalReport, PromptResult
+
+    args = argparse.Namespace(config=None, brain="rules", fall_prob=0.0, seed=0)
+    passed = PromptResult("x", True, "done", [], 0, 0, [])
+    failed = PromptResult("x", False, "no plan", [], 0, 0, ["success"])
+
+    monkeypatch.setattr("bruhos.eval.run_eval",
+                        lambda *a, **k: EvalReport("rules", 0.0, 0, [passed]))
+    assert cmd_eval(args) == 0
+
+    monkeypatch.setattr("bruhos.eval.run_eval",
+                        lambda *a, **k: EvalReport("rules", 0.0, 0, [passed, failed]))
+    assert cmd_eval(args) == 1
+
+    monkeypatch.setattr("bruhos.eval.run_eval",
+                        lambda *a, **k: EvalReport("rules", 0.0, 0, [failed]))
+    assert cmd_eval(args) == 1
+
+    monkeypatch.setattr("bruhos.eval.run_eval",
+                        lambda *a, **k: EvalReport("rules", 0.0, 0, []))
+    assert cmd_eval(args) == 1
