@@ -29,14 +29,22 @@ class CameraModel:
 
     @property
     def focal_px(self) -> float:
-        return (self.width / 2) / math.tan(math.radians(self.hfov_deg / 2))
+        return self._focal_px(self.width)
 
-    def bearing(self, cx: float) -> float:
-        """+ left / - right, degrees."""
-        return -math.degrees(math.atan((cx - self.width / 2) / self.focal_px))
+    def _focal_px(self, frame_width: float) -> float:
+        return (frame_width / 2) / math.tan(math.radians(self.hfov_deg / 2))
 
-    def distance(self, size_px: float, size_m: float) -> float | None:
-        return round(size_m * self.focal_px / size_px, 3) if size_px > 0 else None
+    def bearing(self, cx: float, frame_width: float | None = None) -> float:
+        """+ left / - right, degrees. ``cx`` is in pixels of the actual frame,
+        whose width may differ from the configured ``width`` (a camera is free
+        to ignore the requested capture size), so scale by the frame width."""
+        width = self.width if frame_width is None else frame_width
+        return -math.degrees(math.atan((cx - width / 2) / self._focal_px(width)))
+
+    def distance(self, size_px: float, size_m: float,
+                 frame_width: float | None = None) -> float | None:
+        width = self.width if frame_width is None else frame_width
+        return round(size_m * self._focal_px(width) / size_px, 3) if size_px > 0 else None
 
 
 class Detector(Protocol):
@@ -70,8 +78,10 @@ class ColorBlobDetector:
             if area < self.min_area_px:
                 continue
             x, y, w, h = cv2.boundingRect(c)
-            out.append(Detection(self.label, color, round(self.camera.bearing(x + w / 2), 2),
-                                 self.camera.distance(max(w, h), self.size_m),
+            frame_width = frame.shape[1]
+            out.append(Detection(self.label, color,
+                                 round(self.camera.bearing(x + w / 2, frame_width), 2),
+                                 self.camera.distance(max(w, h), self.size_m, frame_width),
                                  round(min(1.0, area / (w * h)), 3)))
         return out
 
