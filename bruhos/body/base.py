@@ -34,7 +34,7 @@ def parse_timeout_s(value: Any) -> float:
     """
     try:
         timeout = float(value) if not isinstance(value, bool) else math.nan
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         timeout = math.nan
     if not (math.isfinite(timeout) and timeout > 0.0):
         raise ValueError(

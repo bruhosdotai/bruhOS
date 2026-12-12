@@ -13,7 +13,7 @@ def test_parse_timeout_s_accepts(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["five", 0, -2, float("nan"), float("inf"), True, None],
+    ["five", 0, -2, float("nan"), float("inf"), True, None, 10**400],
 )
 def test_parse_timeout_s_rejects(value):
     with pytest.raises(ValueError, match=r"timeout_s must be a positive finite number of seconds"):
