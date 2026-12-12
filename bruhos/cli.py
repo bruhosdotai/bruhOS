@@ -108,10 +108,10 @@ def cmd_verify(a: argparse.Namespace) -> int:
 
 
 def cmd_lerobot(a: argparse.Namespace) -> int:
-    from bruhos.trace import LEROBOT_FEATURES, load_episode, to_lerobot_frames
+    from bruhos.trace import LEROBOT_FEATURES, SKILL_INDEX, load_episode, to_lerobot_frames
 
     ep = load_episode(a.path)
-    print(json.dumps({"features": LEROBOT_FEATURES, "frames": to_lerobot_frames(ep)}, indent=2))
+    print(json.dumps({"features": LEROBOT_FEATURES, "skill_index": SKILL_INDEX, "frames": to_lerobot_frames(ep)}, indent=2))
     return 0
 
 
