@@ -5,6 +5,7 @@ import pytest
 
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.eval import load_prompts, run_eval
+from bruhos.schemas import Observation
 from bruhos.speech import SpeechConfig
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,3 +45,12 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+def test_rules_follow_only_plans_follow_line_for_a_line():
+    planner, obs = RulesPlanner(), Observation(t=0.0, frame=0)
+    for text in ("Follow the line.", "Follow the tape."):
+        assert [c.skill for c in planner.plan(text, obs, [])] == ["follow_line"]
+    # No follow-object skill exists, so these are a refusal, not line following.
+    for text in ("Follow the red block.", "Follow the box.", "Follow me."):
+        assert planner.plan(text, obs, []) == []
