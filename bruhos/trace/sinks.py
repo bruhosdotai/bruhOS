@@ -19,6 +19,11 @@ from .writer import TraceWriter
 
 log = logging.getLogger(__name__)
 
+# A Kubo `add` reply is a tiny JSON object ({"Hash": ..., "Name": ..., "Bytes": ...});
+# 1 MiB is generous for it. Read past the cap only to detect the overflow, mirroring
+# the brain transport's MAX_RESPONSE_BYTES guard in bruhos/brain/adapters/openai.py.
+MAX_KUBO_RESPONSE_BYTES = 1 << 20
+
 
 class Sink(ABC):
     name = "sink"
@@ -55,7 +60,10 @@ class IpfsSink(Sink):
         req = urllib.request.Request(f"{self.api}/api/v0/add?pin=true&cid-version=1", data=body, method="POST",
                                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            res = json.loads(r.read())
+            data = r.read(MAX_KUBO_RESPONSE_BYTES + 1)
+        if len(data) > MAX_KUBO_RESPONSE_BYTES:
+            raise ValueError(f"Kubo response larger than {MAX_KUBO_RESPONSE_BYTES} bytes")
+        res = json.loads(data)
         return {"cid": res["Hash"]}
 
 
