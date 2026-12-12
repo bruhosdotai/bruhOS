@@ -114,3 +114,39 @@ def test_dispatcher_flush_after_close():
     assert d.flush(2)  # must not hang on the close sentinel
     with pytest.raises(RuntimeError, match="closed"):
         d.submit(ep)  # must not be silently queued behind the sentinel and lost
+
+
+def test_runtime_returns_episode_when_dispatcher_closed():
+    class OkSink(Sink):
+        name = "ok"
+
+        def emit(self, ep):
+            return {}
+
+    d = SinkDispatcher([OkSink()])
+    d.close()  # shutdown closes the dispatcher before the episode finishes
+    assert d.flush(2)
+    ep = Runtime(SimBody(), RulesPlanner(), d).run("Wave hello.")
+    assert ep.success and ep.trace_root  # sealed episode still returned, not raised away
+    assert d.receipts[-1][0] == ep.episode_id
+    assert d.receipts[-1][2].startswith("error") and "closed" in d.receipts[-1][2]
+
+
+def test_closed_dispatcher_does_not_mask_inflight_exception():
+    import pytest
+
+    class BoomBody(SimBody):
+        def observe(self):
+            raise ValueError("boom-observe")
+
+    class OkSink(Sink):
+        name = "ok"
+
+        def emit(self, ep):
+            return {}
+
+    d = SinkDispatcher([OkSink()])
+    d.close()
+    assert d.flush(2)
+    with pytest.raises(ValueError, match="boom-observe"):
+        Runtime(BoomBody(), RulesPlanner(), d).run("Wave hello.")
