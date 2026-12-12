@@ -122,6 +122,13 @@ def cmd_dashboard(a: argparse.Namespace) -> int:
     return 0
 
 
+def _port(value: str) -> int:
+    port = int(value)
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError(f"--port must be 1..65535, got {port}")
+    return port
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="bruhos", description="bruhOS — the skill OS that stands next to the robot.")
     p.add_argument("--version", action="version", version=f"bruhos {__version__}")
@@ -156,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
 
     dashboard = sub.add_parser("dashboard", help="inspect saved traces in a local read-only console")
     dashboard.add_argument("--traces", default="traces", help="runtime trace directory")
-    dashboard.add_argument("--port", type=int, default=8765)
+    dashboard.add_argument("--port", type=_port, default=8765)
     dashboard.set_defaults(fn=cmd_dashboard)
 
     a = p.parse_args(argv)
