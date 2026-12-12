@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlsplit
 
 from bruhos.brain.base import Planner, parse_plan
 from bruhos.schemas import Observation, SkillCall
@@ -21,6 +22,9 @@ class LeRobotPolicyPlanner(Planner):
 
     def __init__(self, url: str = "http://127.0.0.1:8100/plan", timeout: float = 10.0,
                  transport: Transport | None = None):
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError(f"lerobot_policy url must be an http(s) URL with a host, got {url!r}")
         self.url = url
         self.timeout = timeout
         self.transport = transport or http_post
