@@ -13,6 +13,12 @@ Runs like your bruhhh.</p>
   <a href="docs/design.zh-CN.md">Design doc (中文)</a>
 </p>
 
+<p align="center">
+  <a href="https://apps.apple.com/us/app/bruhos/id6821643607"><img src="https://img.shields.io/badge/App_Store-000000?style=for-the-badge&logo=apple&logoColor=white" alt="Download on the App Store" height="32" /></a>
+  <a href="https://play.google.com/store/apps/details?id=ai.bruhos.app"><img src="https://img.shields.io/badge/Google_Play-000000?style=for-the-badge&logo=googleplay&logoColor=white" alt="Get it on Google Play" height="32" /></a>
+  <a href="https://bruhos.ai"><img src="https://img.shields.io/badge/Solana_dApp_Store-9945FF?style=for-the-badge&logo=solana&logoColor=white" alt="Solana dApp Store (open on Seeker)" height="32" /></a>
+</p>
+
 ---
 
 bruhOS is a partner OS for robots — it hears you, runs skills, and leaves a trace.
