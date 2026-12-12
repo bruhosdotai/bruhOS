@@ -6,6 +6,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit, urlunsplit
 from typing import Any, Callable
 
 from bruhos._net import require_secure
@@ -57,7 +58,7 @@ class OpenAICompatPlanner(Planner):
     def __init__(self, base_url: str | None = None, model: str | None = None, api_key: str | None = None,
                  api_key_env: str = "OPENAI_API_KEY", timeout: float = 20.0, json_mode: bool = True,
                  transport: Transport | None = None, allow_insecure: bool = False):
-        self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
+        self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").strip().rstrip("/")
         self.model = model or os.environ.get("BRUHOS_LLM_MODEL") or "gpt-4o-mini"
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
         if self.api_key not in PLACEHOLDER_KEYS:
@@ -90,7 +91,11 @@ class OpenAICompatPlanner(Planner):
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        raw = self.transport(f"{self.base_url}/chat/completions", headers, json.dumps(payload).encode(), self.timeout)
+        # Append to the path, not the raw string: a base_url may carry a query
+        # (e.g. Azure's ?api-version=...), and a fragment is never sent to a server.
+        parts = urlsplit(self.base_url)
+        url = urlunsplit(parts._replace(path=parts.path.rstrip("/") + "/chat/completions", fragment=""))
+        raw = self.transport(url, headers, json.dumps(payload).encode(), self.timeout)
         content = json.loads(raw)["choices"][0]["message"]["content"]
         return parse_plan(content)
 
