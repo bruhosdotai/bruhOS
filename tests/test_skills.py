@@ -2,7 +2,7 @@ import pytest
 
 from bruhos.schemas import SkillCall, parse_call
 from bruhos.skills import SKILLS, SkillError, catalog_hash, validate
-from bruhos.skills.registry import positional_args
+from bruhos.skills.registry import Arg, SkillSpec, positional_args
 
 V01 = {"look_at", "detect", "walk_toward", "follow_line", "grab", "release", "kick", "wave", "stand_up", "stop"}
 
@@ -40,3 +40,11 @@ def test_shorthand_parse():
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
     assert catalog_hash().startswith("sha256:")
+
+
+def test_empty_choices_admit_no_value(monkeypatch):
+    spec = SkillSpec("probe", "probe", {"mode": Arg(str, choices=())})
+    monkeypatch.setitem(SKILLS, "probe", spec)
+    assert spec.describe()["args"]["mode"]["choices"] == []
+    with pytest.raises(SkillError, match="not in"):
+        validate(SkillCall("probe", {"mode": "anything"}))
