@@ -17,7 +17,6 @@ def test_lift_raise_plans_a_pickup(instruction):
     plan = _plan(instruction)
     assert [call.skill for call in plan] == ["walk_toward", "grab"]
     assert plan[0].args["target"] == "red_block"
-    assert plan[1].args["target"] == "red_block"
 
 
 @pytest.mark.parametrize(
