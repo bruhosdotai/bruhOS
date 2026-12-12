@@ -13,7 +13,7 @@ from typing import Any
 from bruhos.brain.base import Planner, parse_plan
 from bruhos.schemas import Observation, SkillCall
 
-from .openai import Transport, http_post
+from .openai import Transport, check_str_setting, http_post
 
 
 class LeRobotPolicyPlanner(Planner):
@@ -21,6 +21,7 @@ class LeRobotPolicyPlanner(Planner):
 
     def __init__(self, url: str = "http://127.0.0.1:8100/plan", timeout: float = 10.0,
                  transport: Transport | None = None):
+        check_str_setting("url", url, allow_empty=False)
         self.url = url
         self.timeout = timeout
         self.transport = transport or http_post
