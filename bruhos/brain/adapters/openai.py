@@ -63,6 +63,11 @@ class OpenAICompatPlanner(Planner):
         if self.api_key not in PLACEHOLDER_KEYS:
             require_secure(self.base_url, "the API key", allow_insecure)
         self.timeout = timeout
+        # Not truthiness: a quoted json_mode = "false" in TOML is a non-empty
+        # string, hence truthy, and would keep sending response_format to a
+        # server the operator disabled it for. Reject non-bools at load.
+        if not isinstance(json_mode, bool):
+            raise ValueError(f"json_mode must be true or false, got {json_mode!r}")
         self.json_mode = json_mode
         self.transport = transport or http_post
         self.version = f"{self.name}:{self.model}"

@@ -83,6 +83,10 @@ class LFM3OmniPlanner(QwenVLPlanner):
 
     def __init__(self, base_url: str = "http://127.0.0.1:8080/v1", model: str = "LiquidAI/LFM3-Omni-2B-GGUF",
                  constrain: bool = True, timeout: float = 60.0, **kw: Any):
+        # Same quoted-"false" trap as json_mode: bool("false") is True, so a
+        # config that meant to disable constrained decoding would keep it on.
+        if not isinstance(constrain, bool):
+            raise ValueError(f"constrain must be true or false, got {constrain!r}")
         super().__init__(base_url=base_url, model=model, timeout=timeout, **kw)
         self.constrain = constrain
 
