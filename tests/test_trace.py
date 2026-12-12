@@ -1,3 +1,5 @@
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
@@ -38,6 +40,22 @@ def test_chain_payload_has_hashes_not_video():
     assert set(p) == {"episode_id", "trace_root", "skillpack_hash", "brain_version", "success", "n_steps"}
 
 
+def test_chain_sink_refuses_an_episode_modified_after_sealing():
+    # Anchoring attests to trace_root on-chain, so a root that no longer
+    # verifies against the steps (or was never sealed) must not be anchored.
+    ep = _episode()
+    ep.steps[2].outcome["status"] = "failed"
+    assert not verify_episode(ep)
+    calls = []
+    with pytest.raises(ValueError, match="does not verify"):
+        ChainSink(submit=calls.append).emit(ep)
+    assert calls == []
+    ep = _episode()
+    ep.trace_root = ""
+    with pytest.raises(ValueError, match="does not verify"):
+        ChainSink.anchor_payload(ep)
+
+
 def test_lerobot_frames_match_features():
     ep = _episode()
     frames = to_lerobot_frames(ep, episode_index=3)
@@ -47,3 +65,15 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_chain_sink_refuses_success_or_brain_version_mutated_after_sealing():
+    # success and brain_version are anchored on-chain, so the seal must
+    # commit to them: mutating either after sealing must not anchor.
+    for mutate in (lambda ep: setattr(ep, "success", not ep.success),
+                   lambda ep: setattr(ep, "brain_version", ep.brain_version + "-tampered")):
+        ep = _episode()
+        mutate(ep)
+        assert not verify_episode(ep)
+        with pytest.raises(ValueError, match="does not verify"):
+            ChainSink.anchor_payload(ep)
