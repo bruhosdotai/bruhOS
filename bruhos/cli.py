@@ -22,8 +22,20 @@ from bruhos import __version__
 def _load_config(path: str | None) -> dict[str, Any]:
     if not path:
         return {}
-    with open(path, "rb") as f:
-        return tomllib.load(f)
+    try:
+        with open(path, "rb") as f:
+            return tomllib.load(f)
+    except OSError as e:
+        # A missing or unreadable --config is a usage error, not a crash:
+        # the user mistyped the path, so say so and exit 2 like argparse.
+        print(f"bruhos: error: cannot read config {path!r}: {e.strerror or e}", file=sys.stderr)
+        raise SystemExit(2)
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        # UnicodeDecodeError: tomllib decodes the file as UTF-8 before
+        # parsing, so invalid UTF-8 bytes escape as a decoding error
+        # rather than a TOML error — same usage-error treatment.
+        print(f"bruhos: error: invalid config {path!r}: {e}", file=sys.stderr)
+        raise SystemExit(2)
 
 
 def _brain(name: str | None, cfg: dict[str, Any]):
