@@ -41,7 +41,12 @@ class RulesPlanner(Planner):
             return [_c("stand_up")]
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
-        if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
+        # "take"/"get" deliver too ("Take the red block to the box"), but only
+        # when an object is named before the box phrase — with no object they
+        # stay plain pick-up verbs and must not grab a block unasked.
+        take_get = bool(into_box) and has("take", "get") and (
+            _target(s[: into_box.start()]) not in (None, "box", "line") or has(" it ") or obs.holding)
+        if into_box and (has("put", "place", "drop", "bring", "move", "carry", "throw") or take_get):
             obj = _target(s[: into_box.start()])
             if obj in (None, "line") or has(" it "):
                 if obs.holding:

@@ -44,3 +44,35 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("text", [
+    "Take the red block to the box.",
+    "Get the red block into the box.",
+    "Take the red one to the bin.",
+])
+def test_rules_take_get_deliver_to_box(text):
+    from bruhos.runtime import Runtime
+    from bruhos.sim.kinematic import SimBody
+
+    body = SimBody()
+    ep = Runtime(body, RulesPlanner()).run(text)
+    assert ep.success, ep.end_reason
+    assert "in_box:red_block" in body.world.events
+
+
+@pytest.mark.parametrize("text", ["Take the red block.", "Get the red block."])
+def test_rules_take_get_without_box_still_pick_up(text):
+    from bruhos.sim.kinematic import SimBody
+
+    plan = RulesPlanner().plan(text, SimBody().observe(), [])
+    assert [c.skill for c in plan] == ["walk_toward", "grab"]
+
+
+def test_rules_take_it_to_box_while_holding_releases():
+    from bruhos.sim.kinematic import SimBody
+
+    obs = SimBody().observe()
+    obs.holding = "red_block"
+    plan = RulesPlanner().plan("Take it to the box.", obs, [])
+    assert [c.skill for c in plan] == ["walk_toward", "release"]
