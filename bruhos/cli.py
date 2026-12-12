@@ -58,7 +58,13 @@ def _traces_root(traces: str | None, cfg: dict[str, Any]) -> str:
     # configured/default root, and a blank/false [trace] root reached
     # LocalSink as ""/"." (episodes scattered into the cwd). Only an absent
     # value takes a default; a present one must name a real directory.
-    root = traces if traces is not None else cfg.get("trace", {}).get("root", "traces")
+    if traces is not None:
+        root = traces
+    else:
+        section = cfg.get("trace", {})
+        if not isinstance(section, dict):
+            raise ValueError(f"[trace] must be a table, got {section!r}")
+        root = section.get("root", "traces")
     if not isinstance(root, str) or not root.strip():
         raise ValueError(f"trace root must be a non-blank string, got {root!r}")
     return root
