@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from bruhos.schemas import Observation, Outcome, Status
 
 from .registry import Arg, SkillContext, SkillSpec, skill
@@ -28,9 +30,15 @@ def _refused(ctx: SkillContext, primitive: str) -> Outcome:
 
 
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
-    """Turn in place until ``target`` is in view. One full revolution at most."""
+    """Turn in place until ``target`` is in view. Covers a full revolution.
+
+    The turn count rounds up: ``int(360 / step)`` truncates, so a step that
+    does not divide 360 (e.g. 100 deg -> 3 turns = 300 deg) left a blind arc
+    and reported "not found after full scan" for a target sitting in it. The
+    extra turn overlaps the start heading, which is harmless.
+    """
     obs = ctx.body.observe()
-    turns = int(360 / ctx.body.turn_step_deg)
+    turns = math.ceil(360 / ctx.body.turn_step_deg)
     for _ in range(turns):
         if (f := _fallen(obs)):
             return f, obs
