@@ -19,9 +19,17 @@ class Detection:
         return f"{self.color}_{self.label}" if self.color else self.label
 
     def matches(self, target: str) -> bool:
-        """`red_block`, `red`, `block`, `box` all resolve against label/color."""
-        tokens = {t for t in target.lower().replace("-", "_").split("_") if t and t not in {"the", "one"}}
-        have = {self.label.lower()} | ({self.color.lower()} if self.color else set())
+        """`red_block`, `red`, `block`, `box` all resolve against label/color.
+
+        Noun synonyms canonicalize on both sides (the same mapping the rules
+        planner uses): a bridge entity labelled "green cube" and a sim
+        `green_block` are the same target, as are `basket`/`bin` and `box`.
+        """
+        synonyms = {"cube": "block", "brick": "block", "bin": "box", "basket": "box"}
+        tokens = {synonyms.get(t, t) for t in target.lower().replace("-", "_").split("_")
+                  if t and t not in {"the", "one"}}
+        label = self.label.lower()
+        have = {synonyms.get(label, label)} | ({self.color.lower()} if self.color else set())
         return bool(tokens) and tokens <= have
 
 
