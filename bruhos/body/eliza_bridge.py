@@ -153,6 +153,8 @@ class ElizaBridgeBody(Body):
         fallen = abs(roll) > self.fall_deg or abs(pitch) > self.fall_deg
         imu = Imu(roll_deg=round(roll, 1), pitch_deg=round(pitch, 1), fallen=fallen,
                   fell_forward=(pitch * self.forward_sign > 0) if fallen else None)
+        if imu.fallen:
+            self.holding = None
         return Observation(t=round(time.monotonic(), 3), frame=self.frame,
                            objects=[to_detection(e) for e in self._entities], imu=imu, holding=self.holding)
 
