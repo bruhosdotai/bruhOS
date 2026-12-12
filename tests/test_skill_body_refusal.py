@@ -109,3 +109,57 @@ def test_runtime_does_not_mark_a_refused_skill_successful():
     ep = Runtime(body, FixedPlanner([SkillCall("wave")])).run("Wave hello.")
     assert not ep.success
     assert ep.steps[-1].outcome["status"] == Status.FAILED.value
+
+
+class HandBody(Body):
+    """Hand primitives report True; hand state / IMU after the primitive is configurable."""
+
+    name = "hand"
+    turn_step_deg = 15.0
+
+    def __init__(self, holding=None, after=None, fall=False):
+        self.holding = holding
+        self.after = after
+        self.fall = fall
+        self.fallen = False
+
+    def observe(self):
+        return Observation(t=0, frame=0, imu=Imu(fallen=self.fallen), holding=self.holding)
+
+    def act(self, primitive):
+        self.holding = self.after
+        self.fallen = self.fall
+        return True
+
+    def halt(self):
+        pass
+
+
+def test_grab_fails_when_the_hand_is_empty_afterwards():
+    out = _run(HandBody(after=None), "grab")
+    assert out.status is Status.FAILED
+
+
+def test_grab_succeeds_when_holding_afterwards():
+    out = _run(HandBody(after="red_block"), "grab")
+    assert out.status is Status.OK and out.data == {"holding": "red_block"}
+
+
+def test_release_fails_with_an_empty_hand():
+    out = _run(HandBody(holding=None, after=None), "release")
+    assert out.status is Status.FAILED
+
+
+def test_release_fails_when_still_holding_afterwards():
+    out = _run(HandBody(holding="red_block", after="red_block"), "release")
+    assert out.status is Status.FAILED
+
+
+def test_release_reports_a_fall_during_the_primitive():
+    out = _run(HandBody(holding="red_block", after=None, fall=True), "release")
+    assert out.status is Status.FALLEN
+
+
+def test_release_succeeds_when_the_hand_empties():
+    out = _run(HandBody(holding="red_block", after=None), "release")
+    assert out.status is Status.OK and out.data == {"released": "red_block"}
