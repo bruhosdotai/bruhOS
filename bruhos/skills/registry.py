@@ -38,7 +38,7 @@ class SkillSpec:
             "doc": self.doc,
             "args": {
                 k: {"type": a.type.__name__, "required": a.required,
-                    **({"choices": list(a.choices)} if a.choices else {}),
+                    **({"choices": list(a.choices)} if a.choices is not None else {}),
                     **({"default": a.default} if a.default is not None else {}),
                     **({"doc": a.doc} if a.doc else {})}
                 for k, a in self.args.items()
@@ -90,7 +90,7 @@ def validate(call: SkillCall) -> SkillCall:
             raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}") from e
         if isinstance(v, float) and not math.isfinite(v):
             raise SkillError(f"{call.skill}.{k}: must be a finite number, got {v!r}")
-        if a.choices and v not in a.choices:
+        if a.choices is not None and v not in a.choices:
             raise SkillError(f"{call.skill}.{k}: {v!r} not in {list(a.choices)}")
         out[k] = v
     return SkillCall(call.skill, out)
