@@ -18,9 +18,9 @@ def target_tokens(target: str) -> set[str]:
 
 @dataclass
 class Detection:
-    label: str  # "block", "box", "ball", "face", ...
-    color: str | None = None  # "red", "blue", ...
-    bearing_deg: float = 0.0  # + left, - right, relative to heading
+    label: str                      # "block", "box", "ball", "face", ...
+    color: str | None = None        # "red", "blue", ...
+    bearing_deg: float = 0.0        # + left, - right, relative to heading
     distance_m: float | None = None
     confidence: float = 1.0
 
@@ -40,13 +40,13 @@ class Imu:
     roll_deg: float = 0.0
     pitch_deg: float = 0.0
     fallen: bool = False
-    fell_forward: bool | None = None  # None when upright
+    fell_forward: bool | None = None   # None when upright
 
 
 @dataclass
 class LineReading:
     visible: bool = False
-    offset: float = 0.0  # -1 (far left) .. +1 (far right)
+    offset: float = 0.0                # -1 (far left) .. +1 (far right)
 
 
 @dataclass
