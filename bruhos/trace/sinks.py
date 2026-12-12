@@ -45,11 +45,18 @@ class IpfsSink(Sink):
     name = "ipfs"
 
     def __init__(self, api: str = "http://127.0.0.1:5001", timeout: float = 30.0):
+        # socket.settimeout (under urlopen) overflows above ~9.2e9s, and
+        # float(10**400) overflows too: both must fail here, as ValueError.
+        try:
+            timeout_s = float(timeout)
+        except (TypeError, ValueError, OverflowError):
+            timeout_s = math.nan
         if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) \
-                or not math.isfinite(timeout) or timeout <= 0:
-            raise ValueError(f"IpfsSink timeout must be a positive finite number, got {timeout!r}")
+                or not math.isfinite(timeout_s) or not 0 < timeout_s <= 2_147_483_647:
+            raise ValueError(f"IpfsSink timeout must be a positive finite number "
+                             f"of at most 2147483647 seconds, got {timeout!r}")
         self.api = api.rstrip("/")
-        self.timeout = float(timeout)
+        self.timeout = timeout_s
 
     def emit(self, ep: Episode) -> dict[str, Any]:
         payload = canonical({"episode": ep.header(), "steps": [s.to_dict() for s in ep.steps]})
