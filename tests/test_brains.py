@@ -7,8 +7,10 @@ from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,34 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("instruction,plan", [
+    ("Pick up a block that is not red.", ["walk_toward(target=block)", "grab()"]),
+    ("Grab any block except the red one.", ["walk_toward(target=block)", "grab()"]),
+    ("Find a ball other than the red one.", ["detect(target=ball)"]),
+    ("Walk to the box, not the red block.", ["walk_toward(target=box)"]),
+    ("Grab the red one, not the ball.", ["walk_toward(target=red)", "grab()"]),
+    ("Kick the ball, not the red block.",
+     ["walk_toward(target=ball, stop_distance_m=0.12)", "kick(foot=right)"]),
+    ("Put a block that is not blue in the box.",
+     ["detect(target=block)", "walk_toward(target=block)", "grab()",
+      "walk_toward(target=box)", "release()"]),
+    ("Grab the blue block, not the red one.", ["walk_toward(target=blue_block)", "grab()"]),
+    ("Grab the red block, not the blue one.", ["walk_toward(target=red_block)", "grab()"]),
+    ("Grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
+    ("Grab the block that is not in the box.", ["walk_toward(target=block)", "grab()"]),
+    ("Grab any block except for the red one.", ["walk_toward(target=block)", "grab()"]),
+    ("Do not grab the red block, grab the blue block.",
+     ["walk_toward(target=blue_block)", "grab()"]),
+    ("Don't grab the red block, grab the blue one.", ["walk_toward(target=blue)", "grab()"]),
+    ("Pick up a block that is not red or blue.", ["walk_toward(target=block)", "grab()"]),
+    ("Grab a block that isn't red.", ["walk_toward(target=block)", "grab()"]),
+    ("Grab any block but the red one.", ["walk_toward(target=block)", "grab()"]),
+    ("Never grab the red block, grab the blue block.",
+     ["walk_toward(target=blue_block)", "grab()"]),
+    ("Grab the red block or the blue block.", ["walk_toward(target=red_block)", "grab()"]),
+])
+def test_rules_excluded_object_is_not_the_target(instruction, plan):
+    calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [str(c) for c in calls] == plan
