@@ -18,6 +18,13 @@ class SpeechConfig:
     allow_non_english: bool = False
 
     def __post_init__(self) -> None:
+        # Config values come from TOML: a quoted number/blank here otherwise
+        # crashes deep inside faster-whisper or the espeak subprocess call
+        # instead of failing at load with the field named.
+        for field in ("language", "asr_model", "tts_voice"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"speech {field} must be a non-blank string, got {value!r}")
         if self.language != "en" and not self.allow_non_english:
             raise ValueError(f"bruhOS is English-first; language={self.language!r} needs allow_non_english=True")
 
