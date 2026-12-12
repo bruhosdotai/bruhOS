@@ -20,8 +20,13 @@ from bruhos import __version__
 
 
 def _load_config(path: str | None) -> dict[str, Any]:
-    if not path:
+    if path is None:
         return {}
+    if not isinstance(path, str) or not path.strip():
+        # An explicit --config "" used to be treated as "no config", so the
+        # run silently used every default (sim body, rules brain, default
+        # trace root) instead of the operator's file.
+        raise ValueError(f"--config path must be a non-blank string, got {path!r}")
     with open(path, "rb") as f:
         return tomllib.load(f)
 
@@ -48,15 +53,33 @@ def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
     raise SystemExit(f"unknown body {name!r} (sim | tonypi | eliza)")
 
 
+def _traces_root(traces: str | None, cfg: dict[str, Any]) -> str:
+    # `a.traces or cfg...` let an explicit --traces "" fall through to the
+    # configured/default root, and a blank/false [trace] root reached
+    # LocalSink as ""/"." (episodes scattered into the cwd). Only an absent
+    # value takes a default; a present one must name a real directory.
+    if traces is not None:
+        root = traces
+    else:
+        section = cfg.get("trace", {})
+        if not isinstance(section, dict):
+            raise ValueError(f"[trace] must be a table, got {section!r}")
+        root = section.get("root", "traces")
+    if not isinstance(root, str) or not root.strip():
+        raise ValueError(f"trace root must be a non-blank string, got {root!r}")
+    return root
+
+
 def cmd_run(a: argparse.Namespace) -> int:
     from bruhos.runtime import Runtime
     from bruhos.speech import SpeechConfig
     from bruhos.trace import LocalSink, SinkDispatcher
 
     cfg = _load_config(a.config)
+    root = _traces_root(a.traces, cfg)  # validate before opening the body
     SpeechConfig(**cfg.get("speech", {}))
     body = _body(a.body, cfg, a.fall_prob, a.seed)
-    sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
+    sinks = SinkDispatcher([LocalSink(root)])
     rt = Runtime(body, _brain(a.brain, cfg), sinks)
     try:
         ep = rt.run(a.instruction)
@@ -118,7 +141,7 @@ def cmd_lerobot(a: argparse.Namespace) -> int:
 def cmd_dashboard(a: argparse.Namespace) -> int:
     from bruhos.dashboard import serve
 
-    serve(a.traces, a.port)
+    serve(_traces_root(a.traces, {}), a.port)
     return 0
 
 
