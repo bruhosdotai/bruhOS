@@ -1,4 +1,4 @@
-"""follow_line must not report success without following any steps."""
+"""follow_line must not report success when a corrective turn loses the line."""
 
 import pytest
 
@@ -51,3 +51,11 @@ def test_losing_line_after_a_forward_step_is_end_of_line():
     assert out.status is Status.OK
     assert out.data == {"steps": 1}
     assert body.acts == ["forward"]
+
+
+def test_losing_line_on_a_turn_after_a_forward_step_fails():
+    body = ScriptedLineBody([(True, 0.0), (True, 0.9), (False, 0.0)])
+    out = run_skill(SkillContext(body), SkillCall("follow_line", {"steps": 20}))
+    assert out.status is Status.FAILED
+    assert out.data == {"steps": 1}
+    assert body.acts == ["forward", "turn_right"]
