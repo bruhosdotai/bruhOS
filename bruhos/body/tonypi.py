@@ -42,6 +42,7 @@ class TonyPiBody(Body):
         self.agc = _load_agc(body.get("sdk_path"))
         self.action_path = body.get("action_path")
         self._lock = threading.Lock()
+        self._halt_lock = threading.Lock()
         self._halted = threading.Event()
         self.frame = 0
         self.holding: str | None = None
@@ -99,12 +100,25 @@ class TonyPiBody(Body):
         return True
 
     def halt(self) -> None:
-        self._halted.set()
-        stop = getattr(self.agc, "stopAction", None) or getattr(self.agc, "stop_action_group", None)
-        if stop:
-            stop()
-        if self.actions.get("stand"):
-            threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+        # Claim the halt atomically: repeated/concurrent calls (watchdog, stop
+        # skill, Ctrl-C) must not each launch another stand action group.
+        # resume() clears the latch, so a later halt stands again.
+        with self._halt_lock:
+            if self._halted.is_set():
+                return
+            self._halted.set()
+        try:
+            stop = getattr(self.agc, "stopAction", None) or getattr(self.agc, "stop_action_group", None)
+            if stop:
+                stop()
+            if self.actions.get("stand"):
+                threading.Thread(target=self.agc.runActionGroup, args=(self.actions["stand"],), daemon=True).start()
+        except Exception:
+            # The stop/stand never launched: release the latch so a repeated
+            # halt() (watchdog, stop skill, Ctrl-C) can retry instead of
+            # returning at the latch check with the robot left un-stood.
+            self._halted.clear()
+            raise
 
     def resume(self) -> None:
         self._halted.clear()
