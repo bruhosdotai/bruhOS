@@ -117,3 +117,19 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_lerobot_version_never_carries_url_credentials():
+    # version is copied into the episode header, which TraceWriter persists
+    # and the IPFS/chain sinks publish, so URL userinfo/query must not ride
+    # along; the endpoint identity (scheme/host/port/path) stays readable.
+    p = LeRobotPolicyPlanner(
+        url="http://policy-user:s3cr3t-pass@127.0.0.1:8100/plan?token=abc123#frag")
+    assert p.version == "lerobot_policy:http://127.0.0.1:8100/plan"
+    assert "s3cr3t-pass" not in p.version and "abc123" not in p.version
+    # The request itself still goes to the configured URL, credentials included.
+    assert p.url == "http://policy-user:s3cr3t-pass@127.0.0.1:8100/plan?token=abc123#frag"
+    # Plain endpoints keep their current label, IPv6 hosts stay bracketed.
+    assert LeRobotPolicyPlanner().version == "lerobot_policy:http://127.0.0.1:8100/plan"
+    assert LeRobotPolicyPlanner(url="http://[::1]:8100/plan").version == \
+        "lerobot_policy:http://[::1]:8100/plan"
