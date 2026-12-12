@@ -27,11 +27,33 @@ def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
 
+def _instead_of_chosen(instruction: str) -> str:
+    """Keep only the chosen half of an "instead of" instruction.
+
+    The rejected half names an action/object the speaker ruled out, but the
+    verb branches and ``_target`` would happily plan it: "Walk to the box
+    instead of the red block." walked to the red block. Chosen-first keeps
+    the text before the marker; a leading rejected clause ("Instead of the
+    red block, pick up the blue block.") keeps the text after its comma.
+    With no chosen half stated there is nothing to plan.
+    """
+    m = re.search(r"\binstead\s+of\b", instruction.lower())
+    if not m:
+        return instruction
+    before, after = instruction[: m.start()], instruction[m.end():]
+    if set(re.findall(r"[a-z]+", before.lower())) - {"please"}:
+        return before
+    if "," in after or ";" in after:
+        return _instead_of_chosen(re.split(r"[,;]", after, maxsplit=1)[1])
+    return ""
+
+
 class RulesPlanner(Planner):
     name = "rules"
     version = "rules-0.1"
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
+        instruction = _instead_of_chosen(instruction)
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
