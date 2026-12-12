@@ -37,6 +37,21 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+
+        # A how-to question ("How do I wave?", "How to drop it?") asks how
+        # an action is done, not for the robot to do it now; the bare verb
+        # in it is not a command. Anchored at the start and requiring an
+        # action verb right after the marker, so a suggestion ("How about
+        # you wave?") and a trailing aside ("Wave, how are you?") still
+        # plan. After stop so "How do I stop?" still halts, before stand-up
+        # so "How do you stand up?" is not obeyed.
+        if re.match(r"\s*how (?:(?:do|can|could|should|would) "
+                    r"(?:i|you|we|one|he|she|they)|to) "
+                    r"(?:wave|kick|grab|drop|release|put|place|bring|move|"
+                    r"carry|throw|pick|take|get|hold|follow|walk|go|come|"
+                    r"approach|look|face|turn|find|search|detect|see|stand|"
+                    r"greet)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
