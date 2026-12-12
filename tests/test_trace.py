@@ -47,3 +47,17 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_writer_refuses_an_episode_id_that_escapes_the_root(tmp_path):
+    ep = _episode()
+    root = tmp_path / "traces"
+    for bad in ("../escape", "..", "/tmp/escape", "a/b"):
+        ep.episode_id = bad
+        try:
+            LocalSink(root).emit(ep)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(bad)
+    assert not (tmp_path / "escape").exists()
