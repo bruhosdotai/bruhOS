@@ -25,8 +25,12 @@ class TraceWriter:
             raise ValueError(f"refusing to write trace through linked episode directory: {d}")
         d.mkdir(parents=True, exist_ok=True)
         for name in ("steps.jsonl", "episode.json"):
-            if (d / name).is_symlink() or is_junction(d / name):
-                raise ValueError(f"refusing to write trace through linked file: {d / name}")
+            target = d / name
+            # A hardlink is neither symlink nor junction, but opening it "w"
+            # truncates the shared inode just the same: refuse nlink > 1.
+            if target.is_symlink() or is_junction(target) or \
+                    (target.exists() and target.stat().st_nlink > 1):
+                raise ValueError(f"refusing to write trace through linked file: {target}")
         with (d / "steps.jsonl").open("w") as f:
             for s in ep.steps:
                 f.write(json.dumps(s.to_dict(), sort_keys=True) + "\n")
