@@ -117,3 +117,41 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"base_url": ""}, {"base_url": "   "}, {"base_url": "///"},
+    {"model": ""}, {"model": "  "},
+])
+def test_blank_planner_setting_is_not_silently_defaulted(kwargs):
+    # A blanked-out endpoint/model in config must fail at construction, not
+    # fall through to api.openai.com / gpt-4o-mini with the key attached.
+    with pytest.raises(ValueError, match="non-blank"):
+        OpenAICompatPlanner(api_key="k", **kwargs)
+
+
+def test_blank_planner_env_is_not_silently_defaulted(monkeypatch):
+    monkeypatch.setenv("BRUHOS_LLM_BASE_URL", "")
+    with pytest.raises(ValueError, match="base_url"):
+        OpenAICompatPlanner(api_key="k")
+    monkeypatch.delenv("BRUHOS_LLM_BASE_URL")
+    monkeypatch.setenv("BRUHOS_LLM_MODEL", " ")
+    with pytest.raises(ValueError, match="model"):
+        OpenAICompatPlanner(api_key="k")
+
+
+def test_padded_planner_settings_are_stripped(monkeypatch):
+    monkeypatch.delenv("BRUHOS_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("BRUHOS_LLM_MODEL", raising=False)
+    cap = []
+    planner = OpenAICompatPlanner(base_url=" http://127.0.0.1:8000/v1/ ", model=" m ",
+                                  api_key=" EMPTY\n", transport=fake_chat(cap))
+    assert planner.base_url == "http://127.0.0.1:8000/v1"
+    assert planner.model == "m"
+    # The padded placeholder is recognised as a placeholder: no Authorization
+    # header is sent to the local endpoint.
+    assert planner.api_key == "EMPTY"
+    planner.plan("Wave hello.", SimBody().observe(), [])
+    assert cap[0][0] == "http://127.0.0.1:8000/v1/chat/completions"
+    assert "Authorization" not in cap[0][1]
+    assert cap[0][2]["model"] == "m"
