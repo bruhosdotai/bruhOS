@@ -30,8 +30,22 @@ class GR00TS2Planner(Planner):
         self.reasoner = reasoner
         self.frame_provider = frame_provider
 
-    def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
+    def _ask(self, instruction: str, obs: Observation,
+             history: list[dict[str, Any]] | None = None) -> list[SkillCall]:
         if self.reasoner is None:
             raise NotImplementedError("GR00T S2 adapter is a stub in v0.1: pass reasoner=... (see module docstring)")
         frame = self.frame_provider() if self.frame_provider else None
-        return parse_plan(self.reasoner(frame, instruction, obs.to_dict()))
+        seen = obs.to_dict()
+        if history is not None:
+            # Runtime replans after a failed skill; without the history the
+            # reasoner sees the same instruction/observation and can only
+            # repeat the plan that just failed.
+            seen["history"] = history
+        return parse_plan(self.reasoner(frame, instruction, seen))
+
+    def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
+        return self._ask(instruction, obs)
+
+    def replan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]],
+               history: list[dict[str, Any]]) -> list[SkillCall]:
+        return self._ask(instruction, obs, history)
