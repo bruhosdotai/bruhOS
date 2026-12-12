@@ -37,6 +37,15 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A prohibition is not a command: "do not wave" / "never kick the
+        # ball" must not perform the named action. Stop above still halts
+        # immediately. Returning no plan is the only faithful reading --
+        # the planner cannot partially execute a mixed instruction such
+        # as "wave, do not kick the ball" either.
+        if re.search(r"\b(do not|don t|never)\s+(ever\s+)?(wave|kick|pick|grab|take|get|hold|"
+                     r"put|place|drop|release|bring|move|carry|throw|follow|walk|go|come|"
+                     r"approach|look|face|turn|find|locate|search|detect|see|greet|say|stand)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
