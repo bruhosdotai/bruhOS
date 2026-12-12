@@ -127,6 +127,9 @@ def test_fenced_json_parses():
     "Don't pick up the red block.",
     "Never put the red block in the box.",
     "Wave, do not kick the ball.",
+    "Don't you wave.",
+    "Don't you dare kick the ball.",
+    "Do not try to kick the ball.",
 ])
 def test_rules_planner_returns_no_plan_for_prohibited_action(instruction):
     from bruhos.brain.adapters.rules import RulesPlanner
@@ -141,3 +144,4 @@ def test_rules_planner_prohibition_exemptions():
     assert [c.skill for c in planner.plan("Wave.", obs, [])] == ["wave"]
     assert [c.skill for c in planner.plan("Stop.", obs, [])] == ["stop"]
     assert [c.skill for c in planner.plan("Kick the ball.", obs, [])] == ["walk_toward", "kick"]
+    assert [c.skill for c in planner.plan("Never mind, wave.", obs, [])] == ["wave"]
