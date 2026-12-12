@@ -50,6 +50,17 @@ class RulesPlanner(Planner):
             return [_c("detect", target=obj), _c("walk_toward", target=obj), _c("grab"),
                     _c("walk_toward", target="box"), _c("release")]
 
+        # A quantifier over the object ("grab every block", "kick each
+        # ball") scopes the instruction over more than one object, and the
+        # planner has no loop primitive: planning one grab/kick/walk would
+        # report success with the scope unmet. No plan is the honest
+        # outcome. (Quantified put-in-box delivery is a separate path
+        # above; this covers the singular-noun forms it does not reach,
+        # e.g. "every block" where the noun still resolves to a target.)
+        if re.search(r"\b(every|each|all|both)\s+(of\s+)?(the\s+)?(\w+\s+)?"
+                     r"(blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?|lines?)\b", s):
+            return []
+
         if has("kick"):
             foot = "left" if has("left") else "right"
             if has("ball"):
