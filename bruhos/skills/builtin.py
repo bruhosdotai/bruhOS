@@ -120,7 +120,7 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
 
 
 @skill(SkillSpec("follow_line", "Follow a floor line for up to `steps` gait cycles.",
-                 {"steps": Arg(int, default=20)}, positional="steps"))
+                 {"steps": Arg(int, default=20, minimum=1)}, positional="steps"))
 def follow_line(ctx: SkillContext, args: dict) -> Outcome:
     obs = ctx.body.observe()
     if (f := _fallen(obs)):

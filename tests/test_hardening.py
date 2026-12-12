@@ -54,6 +54,13 @@ def test_huge_int_from_float_is_rejected():
         validate(SkillCall("follow_line", {"steps": float("inf")}))
 
 
+def test_negative_follow_line_steps_are_rejected():
+    # A negative step count used to report "followed 0 steps" as success
+    # without moving.
+    with pytest.raises(SkillError, match="at least"):
+        validate(SkillCall("follow_line", {"steps": -1}))
+
+
 def test_espeak_text_never_becomes_an_option(monkeypatch):
     calls = []
     monkeypatch.setattr(speech.subprocess, "run", lambda argv, **kw: calls.append((argv, kw)))
@@ -116,3 +123,12 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+def test_zero_and_bool_follow_line_steps_are_rejected():
+    for bad in (0, True):
+        with pytest.raises(SkillError):
+            validate(SkillCall("follow_line", {"steps": bad}))
+
+
+
+
