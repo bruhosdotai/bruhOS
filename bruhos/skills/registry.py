@@ -61,6 +61,8 @@ _IMPL: dict[str, SkillFn] = {}
 
 def skill(spec: SkillSpec):
     def deco(fn: SkillFn) -> SkillFn:
+        if spec.name in SKILLS:
+            raise SkillError(f"skill already registered: {spec.name!r}")
         SKILLS[spec.name] = spec
         _IMPL[spec.name] = fn
         return fn
