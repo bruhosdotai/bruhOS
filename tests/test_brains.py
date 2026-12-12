@@ -8,6 +8,7 @@ from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
 from bruhos.sim.kinematic import SimBody
 
@@ -117,3 +118,18 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_rules_does_not_execute_a_command_it_is_only_asked_to_say():
+    planner, obs = RulesPlanner(), SimBody().observe()
+    for text in ('Say "stop".', "Say stop.", "Please say wave.",
+                 "Repeat after me: kick the ball.", "Can you say stop?",
+                 "Quote the instruction: put the red block in the box."):
+        assert planner.plan(text, obs, []) == [], text
+    # Greetings are still greeted, and a quoted target is still a target.
+    assert [c.skill for c in planner.plan("Say hi to me.", obs, [])] == ["wave"]
+    assert [c.skill for c in planner.plan("Say hey there.", obs, [])] == ["wave"]
+    assert [c.skill for c in planner.plan("Stop.", obs, [])] == ["stop"]
+    # .skill is the plain name; PLAN (with args in parens) is the mock-planner fixture.
+    assert [c.skill for c in planner.plan('Put the "red block" in the box.', obs, [])] == [
+        "detect", "walk_toward", "grab", "walk_toward", "release"]
