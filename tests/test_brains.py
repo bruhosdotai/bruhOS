@@ -3,6 +3,8 @@ import json
 import pytest
 
 from bruhos.brain import IntegrationError, make_planner, parse_plan
+from bruhos.brain.adapters.rules import RulesPlanner
+from bruhos.schemas import Observation
 from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
@@ -117,3 +119,21 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("question", [
+    "Did you wave?", "Why did you kick the ball?", "Did you drop the red block?",
+    "Did you grab the red block?", "When did you wave?", "Didn't you wave?",
+])
+def test_rules_past_question_is_not_a_command(question):
+    assert RulesPlanner().plan(question, Observation(t=0.0, frame=1), []) == []
+
+
+@pytest.mark.parametrize("instruction,skills", [
+    ("Wave.", ["wave"]), ("Can you wave?", ["wave"]),
+    ("Will you kick the ball?", ["walk_toward", "kick"]),
+    ("Kick the ball.", ["walk_toward", "kick"]), ("Stop.", ["stop"]),
+])
+def test_rules_requests_still_plan(instruction, skills):
+    plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [c.skill for c in plan] == skills
