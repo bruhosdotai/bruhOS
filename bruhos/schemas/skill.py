@@ -69,10 +69,14 @@ def parse_call(text: str, positional: dict[str, str] | None = None) -> SkillCall
         for part in (p.strip() for p in inner.split(",")):
             if "=" in part:
                 k, v = (s.strip() for s in part.split("=", 1))
+                if k in args:
+                    raise ValueError(f"{name} got repeated argument {k!r}: {text!r}")
             else:
                 k = (positional or {}).get(name)
                 if k is None:
                     raise ValueError(f"{name} takes no positional argument: {text!r}")
+                if k in args:
+                    raise ValueError(f"{name} takes only one positional argument: {text!r}")
                 v = part
             args[k] = _coerce(v.strip("'\""))
     return SkillCall(name, args)
