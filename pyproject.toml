@@ -24,7 +24,9 @@ vision = ["opencv-python-headless>=4.8", "numpy>=1.24"]
 imu = ["smbus2>=0.4"]
 speech = ["faster-whisper>=1.0"]
 eliza = ["websockets>=12"]
-dev = ["pytest>=8"]
+# websockets: tests/test_eliza_bridge.py importorskips without it, and the
+# documented dev install (CONTRIBUTING + CI) installs only this extra.
+dev = ["pytest>=8", "websockets>=12"]
 
 [project.scripts]
 bruhos = "bruhos.cli:main"
