@@ -137,6 +137,20 @@ def test_fall_detected_from_bridge_imu():
     bridge.close()
 
 
+def test_observe_after_close_reports_a_fall_not_stale_telemetry(bridge):
+    body = _body(bridge)
+    time.sleep(0.1)
+    obs = body.observe()
+    assert not obs.imu.fallen and obs.find("red") is not None
+    body.close()
+    # _closed is also set by the reader thread when the connection drops;
+    # from then on the cached telemetry/entities are stale and must not
+    # be reported as a live upright robot seeing the red ball.
+    obs = body.observe()
+    assert obs.imu.fallen and obs.imu.fell_forward is None
+    assert obs.objects == [] and obs.find("red") is None
+
+
 def test_runtime_runs_on_bridge(bridge):
     body = _body(bridge)
     ep = Runtime(body, make_planner("rules")).run("Wave hello.")
