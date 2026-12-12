@@ -39,6 +39,18 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        # A deferred command ("wave tomorrow", "kick the ball in five
+        # minutes") must not run now: no skill can wait, so the faithful
+        # plan is no plan. Stop/stand-up above still act immediately (the
+        # safe side), and the farewell idiom "see you later" is not a
+        # deferral of the action beside it.
+        deferred = re.sub(r"\bsee you later\b", "", instruction.lower())
+        if re.search(r"\b(tomorrow|tonight|later)\b"
+                     r"|\bnext\s+(week|month|year)\b"
+                     r"|\bafter\s+(lunch|dinner|breakfast)\b"
+                     r"|\bin\s+(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|"
+                     r"fifteen|twenty|thirty|sixty)\s+(seconds?|minutes?|hours?)\b", deferred):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
