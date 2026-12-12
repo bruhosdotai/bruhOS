@@ -32,6 +32,11 @@ class SkillSpec:
     args: dict[str, Arg] = field(default_factory=dict)
     positional: str | None = None       # arg name used by shorthand like walk_toward(red_block)
 
+    def __post_init__(self) -> None:
+        if self.positional is not None and self.positional not in self.args:
+            raise SkillError(f"{self.name}: positional {self.positional!r} is not a declared arg "
+                             f"({sorted(self.args)})")
+
     def describe(self) -> dict[str, Any]:
         return {
             "skill": self.name,
