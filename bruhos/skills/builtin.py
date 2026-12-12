@@ -159,7 +159,11 @@ def grab(ctx: SkillContext, args: dict) -> Outcome:
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "nothing in reach" if not obs.holding else "hand full")
     obs = ctx.body.observe()
-    return _fallen(obs) or Outcome(Status.OK, f"holding {obs.holding}", {"holding": obs.holding})
+    if (f := _fallen(obs)):
+        return f
+    if not obs.holding:
+        return Outcome(Status.FAILED, "nothing in reach")
+    return Outcome(Status.OK, f"holding {obs.holding}", {"holding": obs.holding})
 
 
 @skill(SkillSpec("release", "Open the hand."))
@@ -168,6 +172,13 @@ def release(ctx: SkillContext, args: dict) -> Outcome:
     if not ctx.body.act("release"):
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.FAILED, "hand empty")
+    obs = ctx.body.observe()
+    if (f := _fallen(obs)):
+        return f
+    if before is None:
+        return Outcome(Status.FAILED, "hand empty")
+    if obs.holding is not None:
+        return Outcome(Status.FAILED, f"still holding {obs.holding}")
     return Outcome(Status.OK, f"released {before}", {"released": before})
 
 
