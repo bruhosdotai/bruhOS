@@ -29,6 +29,13 @@ def test_recovery_reported_separately():
     assert 0 <= s["completion_rate"] <= 1
 
 
+def test_unknown_world_override_is_refused_not_ignored():
+    # A typo like "falln" must not silently run the prompt in the wrong world.
+    prompts = [{"text": "Stand up.", "expect": ["success"], "world": {"falln": True}}]
+    with pytest.raises(ValueError, match="falln"):
+        run_eval(RulesPlanner, prompts=prompts)
+
+
 def test_english_is_default():
     assert SpeechConfig().language == "en"
 
