@@ -7,8 +7,10 @@ from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,26 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+@pytest.mark.parametrize("question", [
+    "When will you drop it?", "When do you wave at strangers?",
+    "When are you going to kick the ball?",
+    "When should we put the block in the box?", "When will you stand up?",
+    "When can you follow the line?", "When must you release it?",
+    "When do you want to grab the red block?",
+    "When are you dropping it?", "When is she waving at strangers?",
+])
+def test_rules_when_question_is_not_a_command(question):
+    assert RulesPlanner().plan(question, Observation(t=0.0, frame=1), []) == []
+
+
+@pytest.mark.parametrize("instruction,skills", [
+    ("Wave.", ["wave"]), ("Can you wave?", ["wave"]),
+    ("When ready, wave.", ["wave"]), ("Wave when ready.", ["wave"]),
+    ("Drop it when I say go.", ["release"]),
+    ("Stop.", ["stop"]), ("When will you stop?", ["stop"]),
+    ("Stand up.", ["stand_up"]),
+])
+def test_rules_requests_around_when_still_plan(instruction, skills):
+    plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [c.skill for c in plan] == skills
