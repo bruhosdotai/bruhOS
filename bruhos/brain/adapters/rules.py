@@ -23,6 +23,15 @@ def _target(text: str) -> str | None:
     return color or noun
 
 
+# A conditional command ("wave if you see a red block") must not run unconditionally:
+# no skill can test the condition, so the faithful plan is no plan. Stop/stand-up are
+# exempt (checked before this guard) because halting or standing is the safe side.
+_CONDITIONAL = re.compile(
+    r"^\s*(?:if|unless|when|whenever|once)\b"
+    r"|\b(?:if(?!\s+you please\b)|unless|whenever|in case|provided that|as long as|only when|when you)\b"
+)
+
+
 def _c(skill: str, **args: Any) -> SkillCall:
     return SkillCall(skill, args)
 
@@ -39,6 +48,8 @@ class RulesPlanner(Planner):
             return [_c("stop")]
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
+        if _CONDITIONAL.search(instruction.lower()):
+            return []
 
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
