@@ -42,6 +42,20 @@ MAX_RESPONSE_BYTES = 4 << 20
 PLACEHOLDER_KEYS = ("", "EMPTY")
 
 
+def check_str_setting(
+    name: str,
+    value: object,
+    *,
+    allow_none: bool = False,
+    allow_empty: bool = True,
+) -> None:
+    if value is None and allow_none:
+        return
+    if not isinstance(value, str) or (not allow_empty and not value):
+        kind = "non-empty string" if not allow_empty else "string"
+        raise ValueError(f"{name} must be a {kind}, got {type(value).__name__}")
+
+
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with _opener.open(req, timeout=timeout) as r:
@@ -57,6 +71,10 @@ class OpenAICompatPlanner(Planner):
     def __init__(self, base_url: str | None = None, model: str | None = None, api_key: str | None = None,
                  api_key_env: str = "OPENAI_API_KEY", timeout: float = 20.0, json_mode: bool = True,
                  transport: Transport | None = None, allow_insecure: bool = False):
+        check_str_setting("base_url", base_url, allow_none=True)
+        check_str_setting("model", model, allow_none=True)
+        check_str_setting("api_key", api_key, allow_none=True)
+        check_str_setting("api_key_env", api_key_env, allow_empty=False)
         self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         self.model = model or os.environ.get("BRUHOS_LLM_MODEL") or "gpt-4o-mini"
         self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
