@@ -9,6 +9,8 @@ from .base import IntegrationError, Planner, parse_plan
 
 def make_planner(name: str, **cfg: Any) -> Planner:
     if name == "rules":
+        if cfg:
+            raise ValueError(f"rules brain takes no options, got {sorted(cfg)} (did you mean another brain?)")
         from .adapters.rules import RulesPlanner
         return RulesPlanner()
     if name == "openai":

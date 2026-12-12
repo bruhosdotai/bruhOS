@@ -117,3 +117,12 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [{"base_url": "http://127.0.0.1:8080/v1"}, {"model": "m"}, {"api_key_env": "KEY"}],
+)
+def test_rules_brain_rejects_options(cfg):
+    with pytest.raises(ValueError, match="rules brain takes no options"):
+        make_planner("rules", **cfg)
