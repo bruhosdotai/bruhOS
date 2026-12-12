@@ -47,3 +47,21 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+def test_lerobot_frames_reject_non_monotonic_or_non_finite_timestamps():
+    import math
+
+    import pytest
+
+    from bruhos.schemas import Episode, Step
+
+    def episode(times):
+        return Episode("e", "wave", "rules", "sim", 0.0, success=True, steps=[
+            Step(i, t, {"skill": "wave"}, {"status": "ok"}, {}) for i, t in enumerate(times)])
+
+    for times in ([2.0, 1.0], [0.0, math.nan], [0.0, math.inf], [True, 2.0]):
+        with pytest.raises(ValueError, match="timestamp"):
+            to_lerobot_frames(episode(times))
+    # Equal timestamps are legitimate: a skill that runs no primitive reuses the body clock.
+    assert [f["timestamp"] for f in to_lerobot_frames(episode([1.0, 1.0, 1.5]))] == [0.0, 0.0, 0.5]
