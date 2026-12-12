@@ -121,12 +121,13 @@ def test_fenced_json_parses():
 
 @pytest.mark.parametrize("kwargs", [
     {"base_url": ""}, {"base_url": "   "}, {"base_url": "///"},
+    {"base_url": "http://"}, {"base_url": "https://"}, {"base_url": "http:///"},
     {"model": ""}, {"model": "  "},
 ])
 def test_blank_planner_setting_is_not_silently_defaulted(kwargs):
     # A blanked-out endpoint/model in config must fail at construction, not
     # fall through to api.openai.com / gpt-4o-mini with the key attached.
-    with pytest.raises(ValueError, match="non-blank"):
+    with pytest.raises(ValueError, match="base_url|non-blank"):
         OpenAICompatPlanner(api_key="k", **kwargs)
 
 
