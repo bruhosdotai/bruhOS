@@ -106,6 +106,14 @@ class Runtime:
                 ep.end_reason = "stopped"
                 return
             before = self.body.observe()
+            if before.imu.fallen and call.skill != "stop":
+                # Fell while the brain was planning (seconds) or between skills: recover
+                # before dispatch, or the skill's primitive runs on a fallen robot and only
+                # its own post-primitive IMU read notices. `stop` still preempts at once.
+                ep.falls += 1
+                if self._recover(ep, before) is None:
+                    return
+                continue
             outcome = run_skill(self.ctx, call)
             after = self.body.observe()
             self._record(ep, "stop" if call.skill == "stop" else "skill", call, outcome, before, after)
