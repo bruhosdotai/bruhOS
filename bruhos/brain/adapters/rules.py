@@ -40,6 +40,16 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # "another"/"different" asks for an instance other than the one
+        # already handled or seen, but the target string ("block",
+        # "red_block") cannot carry that distinction: planning a generic
+        # grab/kick/walk could act on the very same object and report
+        # success. No plan is the honest outcome.
+        if re.search(r"\b(another|different)\s+"
+                     r"(?:[a-z]+\s+){0,2}"
+                     r"(blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?|lines?)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
