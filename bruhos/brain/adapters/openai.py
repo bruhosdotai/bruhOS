@@ -7,6 +7,7 @@ import os
 import urllib.error
 import urllib.request
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from bruhos._net import require_secure
 from bruhos.brain.base import Planner, parse_plan
@@ -42,6 +43,20 @@ MAX_RESPONSE_BYTES = 4 << 20
 PLACEHOLDER_KEYS = ("", "EMPTY")
 
 
+def _clean_setting(name: str, value: Any) -> str:
+    """Strip a planner setting from config/env; blank is a misconfiguration, not a default.
+
+    ``base_url=""`` in a config (or an exported-but-empty BRUHOS_LLM_BASE_URL) used to fall
+    through to https://api.openai.com/v1, silently sending the API key and the observation
+    to OpenAI instead of the intended (often local) endpoint. Only an absent setting may
+    take the default. Surrounding whitespace from config/env files is stripped so a padded
+    value cannot defeat the placeholder-key check or the cleartext guard.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-blank string, got {value!r}")
+    return value.strip()
+
+
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     with _opener.open(req, timeout=timeout) as r:
@@ -57,9 +72,22 @@ class OpenAICompatPlanner(Planner):
     def __init__(self, base_url: str | None = None, model: str | None = None, api_key: str | None = None,
                  api_key_env: str = "OPENAI_API_KEY", timeout: float = 20.0, json_mode: bool = True,
                  transport: Transport | None = None, allow_insecure: bool = False):
-        self.base_url = (base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
-        self.model = model or os.environ.get("BRUHOS_LLM_MODEL") or "gpt-4o-mini"
-        self.api_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
+        raw_base = base_url if base_url is not None else os.environ.get(
+            "BRUHOS_LLM_BASE_URL", "https://api.openai.com/v1")
+        self.base_url = _clean_setting("base_url", raw_base).rstrip("/")
+        parsed = urlparse(self.base_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            # "http://", "https:///" and friends survive the blank check as
+            # "http:" yet name no host; on the placeholder-key path the
+            # cleartext guard is skipped, so they would only fail at the
+            # first request instead of naming base_url at construction.
+            raise ValueError(f"base_url must be an http(s) URL with a host, got {raw_base!r}")
+        raw_model = model if model is not None else os.environ.get("BRUHOS_LLM_MODEL", "gpt-4o-mini")
+        self.model = _clean_setting("model", raw_model)
+        raw_key = api_key if api_key is not None else os.environ.get(api_key_env, "")
+        if not isinstance(raw_key, str):
+            raise ValueError(f"api_key must be a string, got {raw_key!r}")
+        self.api_key = raw_key.strip()
         if self.api_key not in PLACEHOLDER_KEYS:
             require_secure(self.base_url, "the API key", allow_insecure)
         self.timeout = timeout
