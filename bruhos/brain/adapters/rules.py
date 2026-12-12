@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from bruhos.brain.base import Planner
@@ -32,6 +33,39 @@ class RulesPlanner(Planner):
     version = "rules-0.1"
 
     def plan(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
+        # An explicit sequence ("pick up the red block and then wave") is planned
+        # segment by segment, in order. Without this the first matching branch
+        # wins for the whole sentence, so the pickup above was dropped and only
+        # the wave ran -- and the episode still reported success. A segment
+        # with no plan refuses the whole instruction rather than executing a
+        # partial sequence.
+        segments = [seg.strip(" ,") for seg in re.split(r"\bthen\b", instruction.lower())]
+        segments = [seg for seg in segments if seg and seg != "and"]
+        if len(segments) > 1:
+            if len(segments) > 8:
+                return []
+            plan: list[SkillCall] = []
+            held = obs.holding
+            for segment in segments:
+                segment = re.sub(r"^(first|and)\s+", "", segment)
+                calls = self._plan_one(segment, replace(obs, holding=held), catalog)
+                if not calls:
+                    return []
+                plan.extend(calls)
+                # Track the hand across segments so a later "put it in the box"
+                # knows what the earlier segment picked up.
+                target = None
+                for call in calls:
+                    if call.skill == "walk_toward":
+                        target = call.args.get("target")
+                    elif call.skill == "grab":
+                        held = target or held or "object"
+                    elif call.skill == "release":
+                        held = None
+            return plan
+        return self._plan_one(instruction, obs, catalog)
+
+    def _plan_one(self, instruction: str, obs: Observation, catalog: list[dict[str, Any]]) -> list[SkillCall]:
         s = " " + re.sub(r"[^a-z ]+", " ", instruction.lower()) + " "
         has = lambda *ws: any(f" {w} " in s or (" " in w and w in s) for w in ws)
 
