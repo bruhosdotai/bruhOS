@@ -1,8 +1,12 @@
+import pytest
+
 from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Episode
 from bruhos.sim.kinematic import SimBody
 from bruhos.trace import (ChainSink, LEROBOT_FEATURES, LocalSink, load_episode, merkle_root,
                           to_lerobot_frames, verify_episode)
+from bruhos.trace.writer import TraceWriter
 
 
 def _episode():
@@ -47,3 +51,13 @@ def test_lerobot_frames_match_features():
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
         assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
     assert frames[-1]["next.done"] and frames[-1]["next.success"]
+
+
+@pytest.mark.parametrize("episode_id", ["../escaped", "/tmp/escaped", "a/b", "a\\b", "", ".", ".."])
+def test_trace_writer_rejects_episode_id_escaping_root(tmp_path, episode_id):
+    root = tmp_path / "traces"
+    ep = Episode(episode_id=episode_id, instruction="x", brain="b", body="sim", started_at=0.0)
+    with pytest.raises(ValueError):
+        TraceWriter(root).write(ep)
+    assert not (tmp_path / "escaped").exists()
+    assert not root.exists() or list(root.iterdir()) == []
