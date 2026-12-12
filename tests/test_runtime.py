@@ -93,3 +93,41 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+class CountingPlanner(Planner):
+    name = "counting"
+
+    def __init__(self):
+        self.calls = 0
+
+    def plan(self, instruction, obs, catalog):
+        self.calls += 1
+        return [SkillCall("wave")]
+
+
+def test_blank_instruction_never_reaches_the_brain():
+    for blank in ("", "   ", "\n\t"):
+        brain, body = CountingPlanner(), SimBody()
+        ep = Runtime(body, brain).run(blank)
+        assert brain.calls == 0
+        assert not ep.success and ep.end_reason == "no plan for instruction"
+        assert not ep.plan and not ep.steps
+        assert body.world.events == []
+
+
+def test_blank_instruction_still_recovers_a_fall():
+    world = World.tabletop()
+    world.fallen, world.fell_forward = True, True
+    brain, body = CountingPlanner(), SimBody(world)
+    ep = Runtime(body, brain).run("   ")
+    assert brain.calls == 0
+    assert not ep.success and ep.end_reason == "no plan for instruction"
+    assert [s.kind for s in ep.steps] == ["recovery"]
+    assert world.events == ["stood_up"] and not world.fallen
+
+
+def test_non_blank_instruction_still_plans():
+    brain, body = CountingPlanner(), SimBody()
+    ep = Runtime(body, brain).run("Wave hello.")
+    assert brain.calls == 1 and ep.success and body.world.events == ["wave"]
