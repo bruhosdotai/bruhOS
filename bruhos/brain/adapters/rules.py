@@ -9,8 +9,10 @@ from bruhos.brain.base import Planner
 from bruhos.schemas import Observation, SkillCall
 
 COLORS = {"red", "blue", "green", "yellow", "black", "white", "orange", "purple"}
-NOUNS = {"block": "block", "cube": "block", "brick": "block", "box": "box", "bin": "box",
-         "basket": "box", "ball": "ball", "line": "line"}
+NOUNS = {"block": "block", "blocks": "block", "cube": "block", "cubes": "block",
+         "brick": "block", "bricks": "block", "box": "box", "boxes": "box", "bin": "box",
+         "bins": "box", "basket": "box", "baskets": "box", "ball": "ball", "balls": "ball",
+         "line": "line", "lines": "line"}
 
 
 def _target(text: str) -> str | None:
@@ -40,7 +42,7 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
-        into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
+        into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|boxes|bin|bins|basket|baskets)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
             if obj in (None, "line") or has(" it "):
@@ -52,7 +54,7 @@ class RulesPlanner(Planner):
 
         if has("kick"):
             foot = "left" if has("left") else "right"
-            if has("ball"):
+            if has("ball", "balls"):
                 return [_c("walk_toward", target=_target(s) or "ball", stop_distance_m=0.12), _c("kick", foot=foot)]
             return [_c("kick", foot=foot)]
         if has("follow"):
