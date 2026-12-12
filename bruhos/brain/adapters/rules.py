@@ -57,7 +57,10 @@ class RulesPlanner(Planner):
         # outcome. (Quantified put-in-box delivery is a separate path
         # above; this covers the singular-noun forms it does not reach,
         # e.g. "every block" where the noun still resolves to a target.)
-        if re.search(r"\b(every|each|all|both)\s+(of\s+)?(the\s+)?(\w+\s+)?"
+        if re.search(r"\b(every|each|all|both)\s+(?:single\s+)?"
+                     r"(?:one\s+of\s+(?:the\s+)?|of\s+(?:the\s+)?|the\s+)?"
+                     r"(?:(?:red|blue|green|yellow|black|white|orange|purple|"
+                     r"big|small|large|little|tiny|huge|single|other)\s+){0,2}"
                      r"(blocks?|cubes?|bricks?|box|boxes|bins?|baskets?|balls?|lines?)\b", s):
             return []
 

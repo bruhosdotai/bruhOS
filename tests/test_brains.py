@@ -128,10 +128,14 @@ def test_fenced_json_parses():
     ("Kick every ball.", []),
     ("Walk to each box.", []),
     ("Find both balls.", []),
+    ("Grab every single red block.", []),
+    ("Grab every one of the blocks.", []),
+    ("Pick up each big red block.", []),
     ("Grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
     ("Grab a block.", ["walk_toward(target=block)", "grab()"]),
     ("Kick the ball.", ["walk_toward(target=ball, stop_distance_m=0.12)", "kick(foot=right)"]),
     ("Walk to the box.", ["walk_toward(target=box)"]),
+    ("All right, grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
 ])
 def test_rules_quantified_object_is_not_a_single_plan(instruction, plan):
     calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
