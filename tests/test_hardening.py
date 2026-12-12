@@ -116,3 +116,16 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+@pytest.mark.parametrize("bad_id", ["", ".", "..", "../escape", "nested/id", "nested\\id", "/abs/escape", "ep\x00id"])
+def test_trace_writer_rejects_unsafe_episode_id(tmp_path, bad_id):
+    from bruhos.schemas import Episode
+    from bruhos.trace.writer import TraceWriter
+
+    root = tmp_path / "traces"
+    ep = Episode(episode_id=bad_id, instruction="wave", brain="rules", body="sim", started_at=1.0)
+    with pytest.raises(ValueError, match="episode_id"):
+        TraceWriter(root).write(ep)
+    assert not (tmp_path / "escape").exists()
+    assert not (root / "episode.json").exists()
