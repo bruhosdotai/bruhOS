@@ -21,10 +21,17 @@ def _target(text: str) -> str | None:
     excluded: set[int] = set()
     i = 0
     while i < len(words):
-        if words[i] in ("not", "except"):
+        if words[i] in ("not", "except", "never"):
             step = 1
-        elif words[i:i + 2] in (["other", "than"], ["anything", "but"], ["rather", "than"],
-                                ["don", "t"]):
+        elif words[i] == "but" and any(w in ("any", "anything") for w in words[:i]):
+            # "any block but the red one": bare "but" after any/anything.
+            step = 1
+        elif words[i:i + 2] in (["other", "than"], ["anything", "but"], ["rather", "than"]):
+            step = 2
+        elif (words[i] in ("don", "isn", "aren", "doesn", "can", "won", "hasn",
+                           "haven", "wasn", "weren", "couldn", "shouldn", "wouldn")
+              and words[i + 1:i + 2] == ["t"]):
+            # n't contractions tokenize as e.g. isn + t ("isn't red").
             step = 2
         else:
             i += 1
@@ -39,12 +46,20 @@ def _target(text: str) -> str | None:
             j += 1
         while j < len(words) and words[j] in ("the", "a", "an", "any"):
             j += 1
-        if j < len(words) and words[j] in COLORS:
-            excluded.add(j)
-            j += 1
-        if j < len(words) and words[j] in NOUNS:
-            excluded.add(j)
-            j += 1
+        while True:
+            while j < len(words) and words[j] in ("the", "a", "an", "any"):
+                j += 1
+            if j < len(words) and words[j] in COLORS:
+                excluded.add(j)
+                j += 1
+            if j < len(words) and words[j] in NOUNS:
+                excluded.add(j)
+                j += 1
+            # "not red or blue": the exclusion continues over "or".
+            if j < len(words) and words[j] == "or":
+                j += 1
+                continue
+            break
         i = max(j, i + step)
     kept = [w for k, w in enumerate(words) if k not in excluded]
     color = next((w for w in kept if w in COLORS), None)
