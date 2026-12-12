@@ -109,3 +109,66 @@ def test_runtime_does_not_mark_a_refused_skill_successful():
     ep = Runtime(body, FixedPlanner([SkillCall("wave")])).run("Wave hello.")
     assert not ep.success
     assert ep.steps[-1].outcome["status"] == Status.FAILED.value
+
+
+class HandBody(Body):
+    """A body whose hand primitives run (act -> True, like a mapped TonyPi action
+    group) but whose hand state / IMU after the primitive is configurable."""
+
+    name = "hand"
+    turn_step_deg = 15.0
+
+    def __init__(self, holding=None, grab_holds=None, fall_on_release=False, release_clears=True):
+        self.holding = holding
+        self.grab_holds = grab_holds
+        self.fall_on_release = fall_on_release
+        self.release_clears = release_clears
+        self.fallen = False
+
+    def observe(self):
+        return Observation(t=0, frame=0,
+                           imu=Imu(fallen=self.fallen, fell_forward=True if self.fallen else None),
+                           holding=self.holding)
+
+    def act(self, primitive):
+        if primitive == "grab":
+            self.holding = self.grab_holds
+        elif primitive == "release":
+            if self.fall_on_release:
+                self.fallen = True
+            if self.release_clears:
+                self.holding = None
+        return True
+
+    def halt(self):
+        pass
+
+
+def test_grab_fails_when_the_hand_closes_on_nothing():
+    out = _run(HandBody(grab_holds=None), "grab")
+    assert out.status is Status.FAILED
+
+
+def test_grab_ok_when_holding_something():
+    out = _run(HandBody(grab_holds="red_block"), "grab")
+    assert out.status is Status.OK and out.data == {"holding": "red_block"}
+
+
+def test_release_fails_when_the_hand_was_empty():
+    out = _run(HandBody(holding=None), "release")
+    assert out.status is Status.FAILED and "hand empty" in out.detail
+
+
+def test_release_reports_a_fall_during_the_primitive():
+    out = _run(HandBody(holding="red_block", fall_on_release=True), "release")
+    assert out.status is Status.FALLEN
+
+
+def test_release_fails_when_still_holding():
+    out = _run(HandBody(holding="red_block", release_clears=False), "release")
+    assert out.status is Status.FAILED and "still holding" in out.detail
+
+
+def test_release_ok_when_the_object_is_dropped():
+    out = _run(HandBody(holding="red_block"), "release")
+    assert out.status is Status.OK and out.data == {"released": "red_block"}
