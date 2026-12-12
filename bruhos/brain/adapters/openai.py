@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import os
+import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable
@@ -43,12 +45,37 @@ PLACEHOLDER_KEYS = ("", "EMPTY")
 
 
 def http_post(url: str, headers: dict[str, str], body: bytes, timeout: float) -> bytes:
+    """POST and return the body, with ``timeout`` as a deadline for the whole call.
+
+    urllib's timeout is per socket operation, so a server that trickles the
+    body a byte at a time (each gap shorter than ``timeout``) would otherwise
+    hold the caller for as long as it keeps dripping, far past the planner
+    timeout. Read in single-recv chunks, shrinking the socket timeout to the
+    time left before each one, so the call gives up at the deadline instead.
+    """
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    deadline = time.monotonic() + timeout
     with _opener.open(req, timeout=timeout) as r:
-        data = r.read(MAX_RESPONSE_BYTES + 1)
-    if len(data) > MAX_RESPONSE_BYTES:
-        raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
-    return data
+        sock = getattr(getattr(getattr(r, "fp", None), "raw", None), "_sock", None)
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"brain response not complete within {timeout} seconds")
+            if sock is not None and math.isfinite(remaining):
+                try:
+                    sock.settimeout(remaining)
+                except OSError:
+                    sock = None
+            chunk = r.read1(65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > MAX_RESPONSE_BYTES:
+                raise ValueError(f"brain response larger than {MAX_RESPONSE_BYTES} bytes")
+    return b"".join(chunks)
 
 
 class OpenAICompatPlanner(Planner):
