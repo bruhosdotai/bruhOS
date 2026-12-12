@@ -10,6 +10,7 @@ import urllib.request
 import uuid
 from abc import ABC, abstractmethod
 from pathlib import Path
+from urllib.parse import urlsplit
 from typing import Any, Callable
 
 from bruhos.schemas import Episode
@@ -32,6 +33,13 @@ class LocalSink(Sink):
     name = "local"
 
     def __init__(self, root: str | Path = "traces"):
+        # Path("") is ".": a blanked-out root would scatter episode
+        # directories into the working directory instead of failing.
+        # Path("") is indistinguishable from Path(".") once built, so a
+        # root that is just "." is rejected too: it is either a blanked
+        # config value or an explicit request to scatter into the cwd.
+        if not isinstance(root, (str, Path)) or not str(root).strip() or Path(root) == Path("."):
+            raise ValueError(f"LocalSink root must be a non-empty path, got {root!r}")
         self.writer = TraceWriter(root)
 
     def emit(self, ep: Episode) -> dict[str, Any]:
@@ -44,7 +52,22 @@ class IpfsSink(Sink):
     name = "ipfs"
 
     def __init__(self, api: str = "http://127.0.0.1:5001", timeout: float = 30.0):
-        self.api = api.rstrip("/")
+        # A blank/non-string api, or one carrying a query/fragment, only
+        # failed inside emit() ("/api/v0/add..." with no host, or the path
+        # appended after "?x=1"), where the dispatcher swallows it into an
+        # error receipt and the episode is silently never pinned.
+        if not isinstance(api, str) or not api.strip():
+            raise ValueError(f"IpfsSink api must be a non-empty URL string, got {api!r}")
+        parts = urlsplit(api.strip())
+        try:
+            parts.port  # urlsplit defers port validation; read it now
+        except ValueError:
+            raise ValueError(f"IpfsSink api must be an http(s) URL with a host and no "
+                             f"query/fragment, got {api!r}") from None
+        if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
+            raise ValueError(f"IpfsSink api must be an http(s) URL with a host and no "
+                             f"query/fragment, got {api!r}")
+        self.api = api.strip().rstrip("/")
         self.timeout = timeout
 
     def emit(self, ep: Episode) -> dict[str, Any]:
@@ -69,6 +92,11 @@ class ChainSink(Sink):
     name = "chain"
 
     def __init__(self, submit: Callable[[dict[str, Any]], str] | None = None):
+        # A non-callable submit (e.g. a URL string from config) constructed
+        # fine and only raised TypeError inside emit(), where the
+        # dispatcher swallows it: the anchor silently never happens.
+        if submit is not None and not callable(submit):
+            raise ValueError(f"ChainSink submit must be callable or None, got {submit!r}")
         self.submit = submit
 
     @staticmethod
