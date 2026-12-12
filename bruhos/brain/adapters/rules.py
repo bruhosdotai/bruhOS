@@ -15,8 +15,32 @@ NOUNS = {"block": "block", "cube": "block", "brick": "block", "box": "box", "bin
 
 def _target(text: str) -> str | None:
     words = re.findall(r"[a-z]+", text.lower())
-    color = next((w for w in words if w in COLORS), None)
-    nouns = [NOUNS[w] for w in words if w in NOUNS]
+    # An excluded object ("a block that is not red", "any block except the
+    # red one", "the box, not the red block") names what to avoid, so its
+    # color/noun must not become the target.
+    excluded: set[int] = set()
+    i = 0
+    while i < len(words):
+        if words[i] in ("not", "except"):
+            step = 1
+        elif words[i:i + 2] in (["other", "than"], ["anything", "but"], ["rather", "than"]):
+            step = 2
+        else:
+            i += 1
+            continue
+        j = i + step
+        while j < len(words) and words[j] in ("the", "a", "an", "any"):
+            j += 1
+        if j < len(words) and words[j] in COLORS:
+            excluded.add(j)
+            j += 1
+        if j < len(words) and words[j] in NOUNS:
+            excluded.add(j)
+            j += 1
+        i = max(j, i + step)
+    kept = [w for k, w in enumerate(words) if k not in excluded]
+    color = next((w for w in kept if w in COLORS), None)
+    nouns = [NOUNS[w] for w in kept if w in NOUNS]
     noun = next((n for n in nouns if n != "box"), "box" if "box" in nouns else None)
     if color and noun:
         return f"{color}_{noun}"
