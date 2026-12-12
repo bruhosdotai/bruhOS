@@ -7,8 +7,10 @@ from bruhos.brain.adapters.groot_s2 import GR00TS2Planner
 from bruhos.brain.adapters.lfm3_omni import LFM3OmniPlanner, plan_schema
 from bruhos.brain.adapters.lerobot_policy import LeRobotPolicyPlanner
 from bruhos.brain.adapters.openai import OpenAICompatPlanner
+from bruhos.brain.adapters.rules import RulesPlanner
 from bruhos.brain.adapters.qwen_vl import QwenVLPlanner
 from bruhos.runtime import Runtime
+from bruhos.schemas import Observation
 from bruhos.sim.kinematic import SimBody
 
 PLAN = ["detect", "walk_toward(red_block)", "grab", "walk_toward(box)", "release"]
@@ -117,3 +119,27 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("statement", [
+    "I will wave.", "I'll kick the ball.", "I'm going to drop the red block.",
+    "I want to grab the red block.", "Let me wave.", "I need to kick the ball.",
+    "I can wave.", "I am about to release it.", "I would drop it.",
+    "I must drop it.", "I might kick the ball.", "I may wave.",
+    "I ought to drop it.", "I'd kick the ball.", "I will stand up.",
+    "Let me get up.",
+])
+def test_rules_first_person_statement_is_not_a_command(statement):
+    assert RulesPlanner().plan(statement, Observation(t=0.0, frame=1), []) == []
+
+
+@pytest.mark.parametrize("instruction,skills", [
+    ("Wave.", ["wave"]), ("I want you to wave.", ["wave"]),
+    ("I need you to kick the ball.", ["walk_toward", "kick"]),
+    ("Can you wave?", ["wave"]), ("Please wave, I will watch.", ["wave"]),
+    ("Stop.", ["stop"]), ("I will stop.", ["stop"]),
+    ("Stand up.", ["stand_up"]), ("I want you to stand up.", ["stand_up"]),
+])
+def test_rules_second_person_requests_still_plan(instruction, skills):
+    plan = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
+    assert [c.skill for c in plan] == skills

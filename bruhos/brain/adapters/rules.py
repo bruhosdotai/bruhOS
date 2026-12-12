@@ -37,6 +37,17 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A first-person statement ("I will wave", "I'm going to drop it",
+        # "Let me kick the ball") says what the speaker will do, not what the
+        # robot should do; the bare verb in it is not a command. Anchored at
+        # the start so "I want you to wave" / "Please wave, I will watch"
+        # still plan. After stop so "I will stop" still halts, before
+        # stand-up so "I will stand up" is not obeyed. "ll"/"d" cover the
+        # normalized "I'll"/"I'd".
+        if re.match(r"\s*(?:i (?:will|ll|shall|can|could|should|would|must|"
+                    r"might|may|d|ought to|want to|need to|have to|got to|gonna)|"
+                    r"i (?:am|m|was) (?:going to|gonna|about to)|let me)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
