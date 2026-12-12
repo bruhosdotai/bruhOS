@@ -161,3 +161,13 @@ def test_forward_sign_flips_reported_pitch_not_just_fell_forward():
     assert obs.imu.pitch_deg == 51.6
     body.close()
     bridge.close()
+
+
+@pytest.mark.parametrize("forward_sign", [0, 2])
+def test_forward_sign_must_be_plus_or_minus_one(forward_sign):
+    # observe() multiplies pitch by forward_sign, so a magnitude other
+    # than 1 would scale pitch_deg and the fall check (0 disables fall
+    # detection). Reject it at construction, before connecting.
+    cfg = {"body": {"url": "ws://127.0.0.1:1", "forward_sign": forward_sign}}
+    with pytest.raises(ValueError, match="forward_sign must be 1 or -1"):
+        ElizaBridgeBody(cfg)
