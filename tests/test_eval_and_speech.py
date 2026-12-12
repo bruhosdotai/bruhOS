@@ -44,3 +44,18 @@ def test_shipped_configs_are_english(cfg):
         speech = tomllib.load(f)["speech"]
     SpeechConfig(**speech)
     assert speech["language"] == "en"
+
+
+@pytest.mark.parametrize("kw", [
+    {"language": None, "allow_non_english": True},
+    {"language": "  ", "allow_non_english": True},
+    {"asr_model": ""},
+    {"asr_model": 123},
+    {"tts_voice": ""},
+    {"tts_voice": 123},
+])
+def test_speech_config_rejects_non_string_or_blank_fields(kw):
+    # TOML config values: these used to pass construction and crash later
+    # inside faster-whisper / the espeak subprocess instead of at load.
+    with pytest.raises(ValueError, match="non-blank string"):
+        SpeechConfig(**kw)
