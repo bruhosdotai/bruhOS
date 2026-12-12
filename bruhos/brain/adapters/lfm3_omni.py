@@ -74,7 +74,8 @@ def plan_schema(catalog: list[dict[str, Any]]) -> dict[str, Any]:
             "required": ["skill", "args"],
             "additionalProperties": False,
         })
-    return {"type": "object", "properties": {"plan": {"type": "array", "items": {"anyOf": calls}}},
+    items = {"anyOf": calls} if calls else False
+    return {"type": "object", "properties": {"plan": {"type": "array", "items": items}},
             "required": ["plan"], "additionalProperties": False}
 
 
@@ -103,7 +104,7 @@ class LFM3OmniPlanner(QwenVLPlanner):
 
     def extra_payload(self, catalog: list[dict[str, Any]]) -> dict[str, Any]:
         extra: dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": False}}
-        if self.constrain and catalog:
+        if self.constrain:
             extra["response_format"] = {"type": "json_schema",
                                         "json_schema": {"name": "plan", "schema": plan_schema(catalog)}}
         return extra
