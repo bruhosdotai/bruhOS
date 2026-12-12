@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bruhos.body.base import validate_turn_step_deg
 from bruhos.schemas import Observation, Outcome, Status
 
 from .registry import Arg, SkillContext, SkillSpec, skill
@@ -20,7 +21,10 @@ def _fallen(obs: Observation) -> Outcome | None:
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
     """Turn in place until ``target`` is in view. One full revolution at most."""
     obs = ctx.body.observe()
-    turns = int(360 / ctx.body.turn_step_deg)
+    try:
+        turns = int(360 / validate_turn_step_deg(ctx.body.turn_step_deg))
+    except ValueError as e:
+        return Outcome(Status.FAILED, str(e)), obs
     for _ in range(turns):
         if (f := _fallen(obs)):
             return f, obs
