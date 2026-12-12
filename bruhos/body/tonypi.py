@@ -19,6 +19,19 @@ from bruhos.schemas import Imu, LineReading, Observation
 SDK_MODULES = ("hiwonder.ActionGroupControl", "HiwonderSDK.ActionGroupControl", "ActionGroupControl")
 
 
+def _enabled(cfg: dict[str, Any], section: str) -> bool:
+    """Validate a ``[camera]``/``[imu]`` ``enabled`` switch: a real bool, nothing else.
+
+    A quoted ``enabled = "false"`` in TOML is a non-empty string, hence
+    truthy, so a truthiness check switched the sensor ON -- the opposite of
+    what the operator wrote (a camera they meant to disable kept running).
+    """
+    value = cfg.get(section, {}).get("enabled", True)
+    if not isinstance(value, bool):
+        raise ValueError(f"[{section}] enabled must be true or false, got {value!r}")
+    return value
+
+
 def _load_agc(sdk_path: str | None):
     if sdk_path and sdk_path not in sys.path:
         sys.path.insert(0, sdk_path)
@@ -35,6 +48,10 @@ class TonyPiBody(Body):
     name = "tonypi"
 
     def __init__(self, cfg: dict[str, Any]):
+        # Validate the sensor switches before touching the SDK or hardware,
+        # so a mistyped config fails at load with a clear message.
+        _enabled(cfg, "camera")
+        _enabled(cfg, "imu")
         body = cfg.get("body", {})
         self.name = body.get("name", "tonypi")
         self.turn_step_deg = float(body.get("turn_step_deg", 15.0))
@@ -51,7 +68,7 @@ class TonyPiBody(Body):
     def _setup_sensors(self, cfg: dict[str, Any]) -> None:
         cam = cfg.get("camera", {})
         self.cap = self.detector = self.line = self.imu = None
-        if cam.get("enabled", True):
+        if _enabled(cfg, "camera"):
             import cv2
 
             from .perception import CameraModel, ColorBlobDetector, LineDetector
@@ -63,7 +80,7 @@ class TonyPiBody(Body):
             self.detector = ColorBlobDetector(model, **({"hsv": hsv} if hsv else {}))
             self.line = LineDetector()
         imu = cfg.get("imu", {})
-        if imu.get("enabled", True):
+        if _enabled(cfg, "imu"):
             from .imu import MPU6050
             self.imu = MPU6050(imu.get("bus", 1), int(str(imu.get("address", "0x68")), 0),
                                imu.get("fall_deg", 55.0), imu.get("forward_sign", 1))
