@@ -86,6 +86,8 @@ def validate(call: SkillCall) -> SkillCall:
                 out[k] = a.default
             continue
         v = call.args[k]
+        if a.type in (int, float) and isinstance(v, bool):
+            raise SkillError("bool is not a valid numeric arg")
         try:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
