@@ -88,6 +88,13 @@ def validate(call: SkillCall) -> SkillCall:
             v = a.type(v)
         except (TypeError, ValueError, OverflowError) as e:
             raise SkillError(f"{call.skill}.{k}: expected {a.type.__name__}, got {v!r}") from e
+        if a.type is str:
+            # Padding can never be part of a detection name or a choice, and a
+            # blank string names nothing at all: strip the former, reject the
+            # latter here instead of burning a full scan revolution on it.
+            v = v.strip()
+            if not v:
+                raise SkillError(f"{call.skill}.{k}: must not be blank")
         if isinstance(v, float) and not math.isfinite(v):
             raise SkillError(f"{call.skill}.{k}: must be a finite number, got {v!r}")
         if a.choices and v not in a.choices:
