@@ -44,7 +44,19 @@ def seal(ep: Episode) -> str:
     return ep.trace_root
 
 
+STEP_KINDS = {"skill", "recovery", "rejected", "stop"}
+
+
 def verify_episode(ep: Episode) -> bool:
+    # The hash chain alone does not make a trace well-formed: a re-sealed
+    # episode whose steps are indexed [5, 5] or carry a kind outside the
+    # schema ("bogus") verified True, and the LeRobot export then silently
+    # dropped the unknown-kind step. The runtime only ever records steps
+    # 0..n-1 in order with a schema kind, so anything else is not a trace
+    # this system produced.
+    for i, s in enumerate(ep.steps):
+        if type(s.index) is not int or s.index != i or s.kind not in STEP_KINDS:
+            return False
     claimed = [s.hash for s in ep.steps]
     root = ep.trace_root
     try:
