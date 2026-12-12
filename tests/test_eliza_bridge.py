@@ -70,6 +70,20 @@ def test_detection_from_bridge_entity():
     assert to_detection({"label": "box", "x": 2.0, "y": 0.0, "distance": 2.1}).name == "box"
 
 
+def test_reader_skips_malformed_frames():
+    body = ElizaBridgeBody.__new__(ElizaBridgeBody)
+    body.ws = iter(["not json", "[1, 2]", "[" * 10000,
+                    json.dumps({"type": "response", "request_id": []}),
+                    json.dumps({"event": "telemetry.basic", "data": "junk"}),
+                    json.dumps({"event": "telemetry.basic",
+                                "data": {"imu_roll": 0.0, "imu_pitch": 0.5}})])
+    body._pending, body._closed, body._deadman = {}, threading.Event(), threading.Event()
+    body.hello, body._telemetry, body._entities = {}, {}, []
+    body._read()
+    assert body._telemetry == {"imu_roll": 0.0, "imu_pitch": 0.5}
+    assert body._pending == {}
+
+
 def test_forward_heartbeats_then_stops(bridge):
     body = _body(bridge)
     assert body.act("forward")
