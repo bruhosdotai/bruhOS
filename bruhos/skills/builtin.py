@@ -17,9 +17,20 @@ def _fallen(obs: Observation) -> Outcome | None:
     return None
 
 
+def _has_target_tokens(target: str) -> bool:
+    # Mirror Detection.matches: a target with no tokens left after dropping
+    # separators and filler words can never match any detection.
+    return any(t and t not in {"the", "one"}
+               for t in (p.strip() for p in target.lower().replace("-", "_").split("_")))
+
+
 def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
     """Turn in place until ``target`` is in view. One full revolution at most."""
     obs = ctx.body.observe()
+    if (f := _fallen(obs)):
+        return f, obs
+    if not _has_target_tokens(target):
+        return Outcome(Status.FAILED, f"invalid target {target!r}"), obs
     turns = int(360 / ctx.body.turn_step_deg)
     for _ in range(turns):
         if (f := _fallen(obs)):
@@ -41,7 +52,7 @@ def _scan(ctx: SkillContext, target: str) -> tuple[Outcome | None, Observation]:
                  {"target": Arg(str, doc="e.g. red_block, box, ball")}, positional="target"))
 def detect(ctx: SkillContext, args: dict) -> Outcome:
     target = args.get("target")
-    if not target:
+    if target is None:
         obs = ctx.body.observe()
         return _fallen(obs) or Outcome(Status.OK, f"{len(obs.objects)} objects",
                                        {"objects": [o.name for o in obs.objects]})
