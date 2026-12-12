@@ -15,6 +15,17 @@ NOUNS = {"block": "block", "cube": "block", "brick": "block", "box": "box", "bin
 
 def _target(text: str) -> str | None:
     words = re.findall(r"[a-z]+", text.lower())
+    # A container named first is the target; what it holds only identifies
+    # it ("the box with the red block in it" is the box, not red_block).
+    for idx, w in enumerate(words):
+        if w in NOUNS:
+            rest = words[idx + 1:]
+            if (NOUNS[w] == "box" and any(x in ("with", "containing", "holding", "has")
+                                          for x in rest)
+                    and any(x in NOUNS for x in rest)):
+                color = words[idx - 1] if idx and words[idx - 1] in COLORS else None
+                return f"{color}_box" if color else "box"
+            break
     color = next((w for w in words if w in COLORS), None)
     nouns = [NOUNS[w] for w in words if w in NOUNS]
     noun = next((n for n in nouns if n != "box"), "box" if "box" in nouns else None)
