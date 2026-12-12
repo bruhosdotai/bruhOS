@@ -136,6 +136,10 @@ def test_fenced_json_parses():
     ("Grab the red block, not the blue one.", ["walk_toward(target=red_block)", "grab"]),
     ("Grab the red block.", ["walk_toward(target=red_block)", "grab"]),
     ("Grab the block that is not in the box.", ["walk_toward(target=block)", "grab"]),
+    ("Grab any block except for the red one.", ["walk_toward(target=block)", "grab"]),
+    ("Do not grab the red block, grab the blue block.",
+     ["walk_toward(target=blue_block)", "grab"]),
+    ("Don't grab the red block, grab the blue one.", ["walk_toward(target=blue)", "grab"]),
 ])
 def test_rules_excluded_object_is_not_the_target(instruction, plan):
     calls = RulesPlanner().plan(instruction, Observation(t=0.0, frame=1), [])
