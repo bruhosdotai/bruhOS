@@ -81,3 +81,16 @@ def test_invalid_timestamp_does_not_break_status_json(tmp_path, timestamp):
     assert data['episodes'] == []
     assert data['skipped'] == 1
     json.dumps(data, allow_nan=False)
+
+
+def test_oversized_episode_header_is_skipped_not_read_unbounded(tmp_path):
+    ep = Runtime(SimBody(), make_planner('rules')).run('Wave hello.')
+    TraceWriter(tmp_path).write(ep)
+    header = tmp_path/ep.episode_id/'episode.json'
+    # Still valid JSON (trailing whitespace), just far larger than any real
+    # instruction-plus-plan header: the console polls every 2s and must not
+    # read it whole each time.
+    header.write_text(header.read_text() + ' ' * (4 * 1024 * 1024))
+    data = status_data(tmp_path)
+    assert data['episodes'] == []
+    assert data['skipped'] == 1

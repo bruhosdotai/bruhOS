@@ -21,6 +21,10 @@ SUMMARY_FIELDS = (
     'end_reason', 'recoveries', 'trace_root', 'n_steps',
 )
 TRACE_ERRORS = (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError)
+# A header is an instruction plus a plan; brain responses are already capped
+# at 4 MiB, so a larger episode.json is corrupt, not a long episode. The
+# console re-reads every header on each poll, so do not read it unbounded.
+MAX_HEADER_BYTES = 4 << 20
 
 
 def status_data(root):
@@ -31,7 +35,11 @@ def status_data(root):
         try:
             if path.parent.is_symlink() or path.is_symlink() or (path.parent / 'steps.jsonl').is_symlink():
                 raise ValueError('Linked trace')
-            header = json.loads(path.read_text())
+            with path.open('rb') as f:
+                raw = f.read(MAX_HEADER_BYTES + 1)
+            if len(raw) > MAX_HEADER_BYTES:
+                raise ValueError('Episode header too large')
+            header = json.loads(raw)
             started = header['started_at']
             if type(started) not in (int, float) or not math.isfinite(started):
                 raise ValueError('Invalid episode timestamp')
