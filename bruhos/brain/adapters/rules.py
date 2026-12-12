@@ -23,12 +23,20 @@ def _target(text: str) -> str | None:
     while i < len(words):
         if words[i] in ("not", "except"):
             step = 1
-        elif words[i:i + 2] in (["other", "than"], ["anything", "but"], ["rather", "than"]):
+        elif words[i:i + 2] in (["other", "than"], ["anything", "but"], ["rather", "than"],
+                                ["don", "t"]):
             step = 2
         else:
             i += 1
             continue
         j = i + step
+        # "except for the red one", "do not grab the red block, grab the
+        # blue one": a filler/verb between the marker and the excluded
+        # object does not make that object the target.
+        while j < len(words) and words[j] in ("for", "to", "grab", "pick", "up", "take",
+                                              "get", "hold", "kick", "walk", "go", "find",
+                                              "look", "face", "turn", "approach", "come"):
+            j += 1
         while j < len(words) and words[j] in ("the", "a", "an", "any"):
             j += 1
         if j < len(words) and words[j] in COLORS:
