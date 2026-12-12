@@ -18,7 +18,12 @@ class SpeechConfig:
     allow_non_english: bool = False
 
     def __post_init__(self) -> None:
-        if self.language != "en" and not self.allow_non_english:
+        # BCP 47 tags such as "en-US" (and any casing) are English too;
+        # normalize them to the plain code the ASR expects.
+        primary = self.language.replace("_", "-").split("-", 1)[0].lower() if isinstance(self.language, str) else ""
+        if primary == "en":
+            self.language = "en"
+        elif not self.allow_non_english:
             raise ValueError(f"bruhOS is English-first; language={self.language!r} needs allow_non_english=True")
 
 
