@@ -98,20 +98,31 @@ class ElizaBridgeBody(Body):
     def _read(self) -> None:
         try:
             for raw in self.ws:
-                msg = json.loads(raw)
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue          # one malformed frame must not kill the reader
+                if not isinstance(msg, dict):
+                    continue
                 if msg.get("type") == "response":
-                    slot = self._pending.get(msg.get("request_id", ""))
-                    if slot:
-                        slot[1].append(msg)
-                        slot[0].set()
+                    request_id = msg.get("request_id", "")
+                    if isinstance(request_id, str):
+                        slot = self._pending.get(request_id)
+                        if slot:
+                            slot[1].append(msg)
+                            slot[0].set()
                     continue
                 event, data = msg.get("event"), msg.get("data", {})
+                if not isinstance(data, dict):
+                    continue
                 if event == "session.hello":
                     self.hello = data
                 elif event == "telemetry.basic":
                     self._telemetry = data
                 elif event == "telemetry.perception":
-                    self._entities = list(data.get("entities", []))
+                    entities = data.get("entities", [])
+                    if isinstance(entities, list):
+                        self._entities = [e for e in entities if isinstance(e, dict)]
                 elif event == "safety.deadman_triggered":
                     self._deadman.set()
         except Exception:

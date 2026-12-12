@@ -143,3 +143,22 @@ def test_runtime_runs_on_bridge(bridge):
     assert ep.success
     assert ("action.play", {"name": "wave"}) in bridge.commands
     body.close()
+
+
+def test_reader_skips_malformed_frames_and_non_string_request_ids():
+    body = object.__new__(ElizaBridgeBody)
+    done, box = threading.Event(), []
+    body._pending = {"r1": (done, box)}
+    body._telemetry, body._entities, body.hello = {}, [], {}
+    body._deadman, body._closed = threading.Event(), threading.Event()
+    body.ws = [
+        "not json",
+        "[]",
+        json.dumps({"type": "response", "request_id": []}),
+        json.dumps({"type": "response", "request_id": {"id": "r1"}}),
+        json.dumps({"type": "response", "request_id": "r1", "ok": True}),
+        json.dumps({"event": "telemetry.basic", "data": {"imu_roll": 0.1}}),
+    ]
+    body._read()
+    assert box and box[0]["request_id"] == "r1"
+    assert body._telemetry == {"imu_roll": 0.1}
