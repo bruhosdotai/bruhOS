@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from typing import Any
 
 from bruhos.schemas import Observation
@@ -81,9 +82,12 @@ def plan_schema(catalog: list[dict[str, Any]]) -> dict[str, Any]:
 class LFM3OmniPlanner(QwenVLPlanner):
     name = "lfm3_omni"
 
-    def __init__(self, base_url: str = "http://127.0.0.1:8080/v1", model: str = "LiquidAI/LFM3-Omni-2B-GGUF",
+    def __init__(self, base_url: str | None = None, model: str | None = None,
                  constrain: bool = True, timeout: float = 60.0, **kw: Any):
-        super().__init__(base_url=base_url, model=model, timeout=timeout, **kw)
+        # Same precedence as QwenVLPlanner, with this planner's own local defaults.
+        super().__init__(base_url=base_url or os.environ.get("BRUHOS_LLM_BASE_URL") or "http://127.0.0.1:8080/v1",
+                         model=model or os.environ.get("BRUHOS_LLM_MODEL") or "LiquidAI/LFM3-Omni-2B-GGUF",
+                         timeout=timeout, **kw)
         self.constrain = constrain
 
     def user_content(self, instruction: str, obs: Observation) -> Any:

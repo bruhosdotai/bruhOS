@@ -117,3 +117,18 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_local_planners_honor_llm_env_overrides(monkeypatch):
+    # README: BRUHOS_LLM_BASE_URL points qwen_vl at a GPU host; subclass defaults must not shadow it.
+    monkeypatch.setenv("BRUHOS_LLM_BASE_URL", "https://gpu-host:8000/v1")
+    monkeypatch.setenv("BRUHOS_LLM_MODEL", "custom-model")
+    for planner in (QwenVLPlanner(), LFM3OmniPlanner()):
+        assert planner.base_url == "https://gpu-host:8000/v1"
+        assert planner.model == "custom-model"
+    # An explicit argument (e.g. from [brain] config) still wins over the environment.
+    assert QwenVLPlanner(base_url="http://127.0.0.1:9000/v1").base_url == "http://127.0.0.1:9000/v1"
+    monkeypatch.delenv("BRUHOS_LLM_BASE_URL")
+    monkeypatch.delenv("BRUHOS_LLM_MODEL")
+    assert QwenVLPlanner().base_url == "http://127.0.0.1:8000/v1"
+    assert LFM3OmniPlanner().base_url == "http://127.0.0.1:8080/v1"
