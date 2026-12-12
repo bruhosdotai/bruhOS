@@ -147,6 +147,19 @@ class ElizaBridgeBody(Body):
 
     def observe(self) -> Observation:
         self.frame += 1
+        if self._closed.is_set():
+            # The reader thread sets _closed when the bridge connection
+            # drops, and close() sets it too. The cached telemetry and
+            # entities are stale from that moment: reporting them would
+            # invent an upright robot looking at objects that may no
+            # longer be there, and skills would plan and "succeed" on
+            # that fiction while act() already refuses every primitive.
+            # Report a fall instead, so skills stop and the runtime's
+            # bounded recovery runs (its stand_up attempts are refused
+            # by act() while closed) rather than certifying stale state.
+            return Observation(t=round(time.monotonic(), 3), frame=self.frame,
+                               objects=[], imu=Imu(fallen=True, fell_forward=None),
+                               holding=self.holding)
         tel = self._telemetry
         roll = math.degrees(float(tel.get("imu_roll", 0.0)))
         pitch = math.degrees(float(tel.get("imu_pitch", 0.0)))
