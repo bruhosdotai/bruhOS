@@ -40,6 +40,9 @@ def _state(obs: dict[str, Any]) -> list[float]:
 
 
 def to_lerobot_frames(ep: Episode, episode_index: int = 0, start_index: int = 0) -> list[dict[str, Any]]:
+    for name, value in (("episode_index", episode_index), ("start_index", start_index)):
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{name} must be a non-negative int, got {value!r}")
     steps = [s for s in ep.steps if s.kind in {"skill", "recovery", "stop"}]
     t0 = steps[0].t if steps else 0.0
     frames = []
