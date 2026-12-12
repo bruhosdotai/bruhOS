@@ -35,7 +35,10 @@ class LocalSink(Sink):
     def __init__(self, root: str | Path = "traces"):
         # Path("") is ".": a blanked-out root would scatter episode
         # directories into the working directory instead of failing.
-        if not isinstance(root, (str, Path)) or not str(root):
+        # Path("") is indistinguishable from Path(".") once built, so a
+        # root that is just "." is rejected too: it is either a blanked
+        # config value or an explicit request to scatter into the cwd.
+        if not isinstance(root, (str, Path)) or not str(root).strip() or Path(root) == Path("."):
             raise ValueError(f"LocalSink root must be a non-empty path, got {root!r}")
         self.writer = TraceWriter(root)
 
@@ -56,6 +59,11 @@ class IpfsSink(Sink):
         if not isinstance(api, str) or not api.strip():
             raise ValueError(f"IpfsSink api must be a non-empty URL string, got {api!r}")
         parts = urlsplit(api.strip())
+        try:
+            parts.port  # urlsplit defers port validation; read it now
+        except ValueError:
+            raise ValueError(f"IpfsSink api must be an http(s) URL with a host and no "
+                             f"query/fragment, got {api!r}") from None
         if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
             raise ValueError(f"IpfsSink api must be an http(s) URL with a host and no "
                              f"query/fragment, got {api!r}")
