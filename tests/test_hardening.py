@@ -65,6 +65,17 @@ def test_espeak_text_never_becomes_an_option(monkeypatch):
     assert kw["input"] == b"-w/home/pi/.bashrc hello"
 
 
+@pytest.mark.parametrize("bad_voice", ["", "-w/tmp/pwn.wav", "--stdout", "en-us -w /tmp/x", "en\x00us", "en\nus", "   "])
+def test_speech_config_rejects_unsafe_tts_voice(bad_voice):
+    with pytest.raises(ValueError, match="tts_voice"):
+        speech.SpeechConfig(tts_voice=bad_voice)
+
+
+@pytest.mark.parametrize("voice", ["en-us", "en+f3", "en-gb-x-rp"])
+def test_speech_config_accepts_valid_tts_voice(voice):
+    assert speech.SpeechConfig(tts_voice=voice).tts_voice == voice
+
+
 @pytest.mark.parametrize("url", ["http://203.0.113.9/v1", "http://example.com/v1", "http://192.168.1.50:8000/v1"])
 def test_real_api_key_is_never_sent_over_plain_http(url):
     with pytest.raises(ValueError, match="cleartext"):
