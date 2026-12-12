@@ -83,7 +83,7 @@ class ElizaBridgeBody(Body):
         # non-positive heartbeat_s either floods the bridge with walk.set
         # (0) or raises out of time.sleep inside act() (negative), which
         # only BridgeError is caught around.
-        for key in ("height", "forward_x", "turn_yaw", "heartbeat_s"):
+        for key in ("height", "forward_x", "turn_yaw", "forward_s", "turn_s", "heartbeat_s"):
             if not math.isfinite(self.walk[key]) or self.walk[key] <= 0:
                 raise ValueError(f"[walk] {key} must be a finite positive number")
         self.actions: dict[str, str | None] = {p: None for p in PRIMITIVES} | cfg.get("actions", {})
