@@ -127,6 +127,9 @@ def test_fenced_json_parses():
     "She wants to wave.", "They are going to release it.",
     "He can kick the ball.", "She would grab the block.",
     "She will stand up.", "They are going to get up.",
+    "She's going to drop it.", "They'll wave.", "He'd kick the ball.",
+    "He'll stand up.", "They're going to release it.", "He must drop it.",
+    "She might wave.", "She must stand up.",
 ])
 def test_rules_third_person_statement_is_not_a_command(statement):
     assert RulesPlanner().plan(statement, Observation(t=0.0, frame=1), []) == []
