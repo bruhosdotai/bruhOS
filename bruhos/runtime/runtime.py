@@ -60,7 +60,13 @@ class Runtime:
             ep.ended_at = time.time()
             seal(ep)
             if self.sinks:
-                self.sinks.submit(ep)
+                try:
+                    self.sinks.submit(ep)
+                except RuntimeError as e:
+                    # A dispatcher closed during shutdown must not lose the
+                    # sealed episode (or mask an in-flight _run exception):
+                    # sinks are fire-and-forget, so log and still return ep.
+                    log.warning("episode %s not submitted to sinks: %s", ep.episode_id, e)
         return ep
 
     def _record(self, ep: Episode, kind: str, call: SkillCall, outcome: Outcome,
