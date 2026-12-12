@@ -45,5 +45,7 @@ def test_lerobot_frames_match_features():
     for i, f in enumerate(frames):
         assert len(f["observation.state"]) == LEROBOT_FEATURES["observation.state"]["shape"][0]
         assert len(f["action"]) == LEROBOT_FEATURES["action"]["shape"][0]
-        assert f["frame_index"] == i and f["episode_index"] == 3 and f["task"] == ep.instruction
-    assert frames[-1]["next.done"] and frames[-1]["next.success"]
+        assert f["frame_index"] == [i] and f["episode_index"] == [3] and f["task"] == ep.instruction
+        for k in ("timestamp", "frame_index", "episode_index", "index", "next.done", "next.success"):
+            assert len(f[k]) == LEROBOT_FEATURES[k]["shape"][0]
+    assert frames[-1]["next.done"] == [True] and frames[-1]["next.success"] == [True]
