@@ -117,7 +117,14 @@ class Runtime:
                 continue                     # resume the interrupted skill
             if outcome.status is Status.STOPPED:
                 ep.end_reason = "stopped"
-                ep.success = call.skill == "stop" and plan[-1].skill == "stop"
+                # A stop plan is the goal only when it is the brain's
+                # answer to the instruction itself. After a failed skill,
+                # a replan of [stop] is the brain giving up: counting it
+                # as success reported a failed task as completed (exit 0,
+                # dashboard "Completed"). An empty replan already keeps
+                # the failure; [stop] must not erase it either.
+                ep.success = (call.skill == "stop" and plan[-1].skill == "stop"
+                              and replans == 0)
                 return
             if outcome.status is Status.FAILED:
                 if replans >= self.cfg.max_replans:
