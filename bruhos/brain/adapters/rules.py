@@ -40,6 +40,19 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # A retraction withdraws the action it names or follows: "Wave. Never
+        # mind.", "Kick the ball, forget it.", "Never mind the wave." The
+        # planner has no earlier instruction to fall back to, so plan nothing
+        # rather than perform the retracted action. Forgetting an object
+        # ("Forget the ball and wave.") is not a retraction of the command.
+        if re.search(r"\b(never mind|forget it|scratch that)\s*$", s.strip()) and \
+                not re.fullmatch(r"(never mind|forget it|scratch that)", s.strip()):
+            return []
+        if re.search(r"\b(never mind|forget about|forget|ignore|disregard)\s+"
+                     r"(that instruction to\s+|that\s+|the\s+|about the\s+)?"
+                     r"(wave|kick|follow|drop|release|grab|pick|walk|look|stand|put|place|bring|move|carry|throw)\b", s):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])
