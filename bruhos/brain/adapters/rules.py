@@ -40,6 +40,17 @@ class RulesPlanner(Planner):
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
+        # No skill can test a condition, so a conditional command must not
+        # run unconditionally. Stop/stand-up above still act immediately:
+        # halting is the safe side. "if you please" is politeness, not a
+        # condition.
+        conditional = s.replace(" if you please ", " ")
+        if re.match(r"\s*(if|unless|when|whenever|once)\b", conditional) or any(
+                f" {w} " in conditional for w in (
+                    "if", "unless", "whenever", "in case", "provided that",
+                    "as long as", "only when", "when you")):
+            return []
+
         into_box = re.search(r"\b(in|into|inside|to)\s+(the\s+)?(box|bin|basket)\b", s)
         if has("put", "place", "drop", "bring", "move", "carry", "throw") and into_box:
             obj = _target(s[: into_box.start()])

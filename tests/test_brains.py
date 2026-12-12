@@ -117,3 +117,26 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+@pytest.mark.parametrize("instruction", [
+    "If you see a red block, wave.",
+    "Wave if you see a red block.",
+    "When you reach the box, wave.",
+    "Unless the box is empty, kick the ball.",
+    "Kick the ball only when the box is empty.",
+    "Wave in case you see a red block.",
+])
+def test_rules_planner_returns_no_plan_for_conditional(instruction):
+    from bruhos.brain.adapters.rules import RulesPlanner
+
+    assert RulesPlanner().plan(instruction, SimBody().observe(), []) == []
+
+
+def test_rules_planner_conditional_exemptions():
+    from bruhos.brain.adapters.rules import RulesPlanner
+
+    planner, obs = RulesPlanner(), SimBody().observe()
+    assert [c.skill for c in planner.plan("Wave if you please.", obs, [])] == ["wave"]
+    assert [c.skill for c in planner.plan("If you see a red block, stop.", obs, [])] == ["stop"]
+    assert [c.skill for c in planner.plan("Wave.", obs, [])] == ["wave"]
