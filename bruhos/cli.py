@@ -30,9 +30,17 @@ def _brain(name: str | None, cfg: dict[str, Any]):
     from bruhos.brain import make_planner
 
     bcfg = dict(cfg.get("brain", {}))
-    name = name or bcfg.pop("name", "rules")
-    bcfg.pop("name", None)
-    return make_planner(name, **bcfg)
+    if name is None:
+        name = bcfg.pop("name", "rules")
+    else:
+        bcfg.pop("name", None)
+    if not isinstance(name, str) or not name.strip():
+        # A blanked-out name in config (name = "" / false) or --brain "" used
+        # to fall through to the offline rules brain, silently running a
+        # different planner than the one configured. Only an absent name
+        # may take the default.
+        raise ValueError(f"brain name must be a non-blank string, got {name!r}")
+    return make_planner(name.strip(), **bcfg)
 
 
 def _body(name: str, cfg: dict[str, Any], fall_prob: float, seed: int):
