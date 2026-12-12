@@ -117,3 +117,14 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
 
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
+
+
+def test_parse_plan_accepts_a_tuple_of_sub_steps():
+    # A GR00T reasoner is a Python callable; returning its sub-steps as a tuple
+    # (the immutable sequence) is as natural as returning a list.
+    brain = GR00TS2Planner(reasoner=lambda frame, text, obs: tuple(PLAN))
+    assert [c.skill for c in brain.plan("Put it in the box.", SimBody().observe(), [])] == \
+        ["detect", "walk_toward", "grab", "walk_toward", "release"]
+    assert [c.skill for c in parse_plan({"plan": ({"skill": "wave"},)})] == ["wave"]
+    with pytest.raises(IntegrationError):
+        parse_plan(((0.1, 0.2), (0.3, 0.4)))

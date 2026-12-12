@@ -39,7 +39,7 @@ def _is_number_chunk(x: Any) -> bool:
 def guard_no_joint_actions(raw: Any) -> None:
     """Reject continuous action chunks (e.g. GR00T / VLA joint targets). Skills only."""
     items = raw.get("plan", raw.get("actions", raw)) if isinstance(raw, dict) else raw
-    if _is_number_chunk(items) or (isinstance(items, list) and any(_is_number_chunk(i) for i in items)):
+    if _is_number_chunk(items) or (isinstance(items, (list, tuple)) and any(_is_number_chunk(i) for i in items)):
         raise IntegrationError("brain returned a continuous action chunk; bruhOS only executes whitelisted skills")
 
 
@@ -53,7 +53,7 @@ def parse_plan(raw: Any) -> list[SkillCall]:
         raw = json.loads(text)
     guard_no_joint_actions(raw)
     items = raw.get("plan") if isinstance(raw, dict) else raw
-    if not isinstance(items, list):
+    if not isinstance(items, (list, tuple)):
         raise ValueError(f"plan must be a list, got {type(items).__name__}")
     pos = positional_args()
     return [parse_call(i, pos) if isinstance(i, str) else SkillCall.from_dict(i) for i in items]
