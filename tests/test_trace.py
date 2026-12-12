@@ -30,6 +30,17 @@ def test_reorder_changes_root():
     assert merkle_root(leaves) != merkle_root(leaves[::-1])
 
 
+def test_root_commits_to_the_exact_leaf_list():
+    import hashlib
+
+    a, b, c = (hashlib.sha256(x).hexdigest() for x in (b"a", b"b", b"c"))
+    # A duplicated last leaf is a different episode, not the same root.
+    assert merkle_root([a, b, c]) != merkle_root([a, b, c, c])
+    # An internal node presented as a leaf is not the same tree either.
+    internal = hashlib.sha256(bytes.fromhex(a) + bytes.fromhex(b)).hexdigest()
+    assert merkle_root([a, b, c]) != merkle_root([internal, c])
+
+
 def test_chain_payload_has_hashes_not_video():
     ep = _episode()
     p = ChainSink.anchor_payload(ep)
