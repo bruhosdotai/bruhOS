@@ -93,3 +93,14 @@ def test_failed_sink_does_not_crash():
 def test_out_of_scope_instruction_has_no_plan():
     ep = Runtime(SimBody(), RulesPlanner()).run("Do a backflip.")
     assert not ep.success and ep.end_reason == "no plan for instruction"
+
+
+def test_invalid_skill_arg_is_rejected_not_executed():
+    # follow_line(steps=-5) used to return OK "followed 0 steps" without moving:
+    # a vacuous success recorded in the trace. It must be rejected at plan time.
+    body = SimBody(World(objects=[]))
+    ep = Runtime(body, FixedPlanner([SkillCall("follow_line", {"steps": -5})])).run("Follow the line.")
+    assert not ep.success
+    assert ep.steps[0].kind == "rejected"
+    assert ep.end_reason.startswith("plan rejected")
+    assert body.world.events == []

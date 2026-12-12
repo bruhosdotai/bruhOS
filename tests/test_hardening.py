@@ -49,6 +49,40 @@ def test_non_finite_numbers_are_rejected(bad):
         validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": bad}))
 
 
+@pytest.mark.parametrize("call", [
+    SkillCall("follow_line", {"steps": 0}),
+    SkillCall("follow_line", {"steps": -5}),
+    SkillCall("walk_toward", {"target": "box", "stop_distance_m": -1}),
+    SkillCall("walk_toward", {"target": "box", "stop_distance_m": -0.001}),
+])
+def test_out_of_range_numbers_are_rejected(call):
+    with pytest.raises(SkillError):
+        validate(call)
+
+
+@pytest.mark.parametrize("call", [
+    SkillCall("follow_line", {"steps": True}),
+    SkillCall("walk_toward", {"target": "box", "stop_distance_m": False}),
+])
+def test_booleans_are_not_numbers(call):
+    with pytest.raises(SkillError):
+        validate(call)
+
+
+def test_in_range_numbers_still_pass():
+    assert validate(SkillCall("follow_line", {"steps": 1})).args["steps"] == 1
+    assert validate(SkillCall("walk_toward", {"target": "box", "stop_distance_m": 0})).args["stop_distance_m"] == 0.0
+
+
+def test_negative_steps_never_reach_the_body():
+    from bruhos.sim.kinematic import SimBody, World
+
+    body = SimBody(World.tabletop(line_m=0.6))
+    with pytest.raises(SkillError):
+        run_skill(SkillContext(body, max_steps=120), SkillCall("follow_line", {"steps": -5}))
+    assert body.world.line_m == 0.6 and body.world.events == []
+
+
 def test_huge_int_from_float_is_rejected():
     with pytest.raises(SkillError):
         validate(SkillCall("follow_line", {"steps": float("inf")}))
