@@ -55,7 +55,18 @@ def cmd_run(a: argparse.Namespace) -> int:
 
     cfg = _load_config(a.config)
     SpeechConfig(**cfg.get("speech", {}))
-    body = _body(a.body, cfg, a.fall_prob, a.seed)
+    body_name = a.body
+    if body_name is None:
+        declared = cfg["body"].get("name") if isinstance(cfg.get("body"), dict) else None
+        if "body" in cfg and declared != "sim":
+            # A hardware config must never silently run in the simulator and report success:
+            # [body].name is the body's display name (e.g. "tonypi_pro"), not the --body
+            # selector, so require the operator to say which body they mean.
+            raise SystemExit(
+                f"--config declares [body] name={declared!r} but --body was not given; "
+                "pass --body tonypi|eliza to run on hardware, or --body sim for a simulator dry-run")
+        body_name = "sim"
+    body = _body(body_name, cfg, a.fall_prob, a.seed)
     sinks = SinkDispatcher([LocalSink(a.traces or cfg.get("trace", {}).get("root", "traces"))])
     rt = Runtime(body, _brain(a.brain, cfg), sinks)
     try:
@@ -129,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
 
     r = sub.add_parser("run", help="run one English instruction")
     r.add_argument("instruction")
-    r.add_argument("--body", default="sim", choices=["sim", "tonypi", "eliza"])
+    r.add_argument("--body", default=None, choices=["sim", "tonypi", "eliza"],
+                   help="sim | tonypi | eliza (default sim; required when --config declares a [body] section)")
     r.add_argument("--brain", default=None, help="rules | openai | qwen_vl | lfm3_omni | groot_s2 | lerobot_policy")
     r.add_argument("--config")
     r.add_argument("--traces")
