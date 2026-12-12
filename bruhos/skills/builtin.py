@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from bruhos.schemas import Observation, Outcome, Status
 
 from .registry import Arg, SkillContext, SkillSpec, skill
@@ -79,6 +81,8 @@ def look_at(ctx: SkillContext, args: dict) -> Outcome:
         d = obs.find(target)
         if d is None:
             return Outcome(Status.FAILED, f"lost {target}")
+        if not math.isfinite(d.bearing_deg):
+            return Outcome(Status.FAILED, f"no usable bearing for {target}")
         if abs(d.bearing_deg) <= AIM_DEG:
             return Outcome(Status.OK, f"facing {d.name}", {"bearing_deg": d.bearing_deg})
         prim = "turn_left" if d.bearing_deg > 0 else "turn_right"
@@ -107,6 +111,8 @@ def walk_toward(ctx: SkillContext, args: dict) -> Outcome:
             if err:
                 return err
             continue
+        if not math.isfinite(d.bearing_deg):
+            return Outcome(Status.FAILED, f"no usable bearing for {target}")
         if d.distance_m is not None and d.distance_m <= stop_at:
             return Outcome(Status.OK, f"reached {d.name}", {"distance_m": d.distance_m})
         if abs(d.bearing_deg) > WALK_AIM_DEG:
@@ -133,6 +139,8 @@ def follow_line(ctx: SkillContext, args: dict) -> Outcome:
             break
         if ctx.should_stop():
             return Outcome(Status.STOPPED, "stop requested")
+        if not math.isfinite(obs.line.offset):
+            return Outcome(Status.FAILED, "no usable line offset", {"steps": done})
         if obs.line.offset > LINE_DEADBAND:
             prim = "turn_right"
         elif obs.line.offset < -LINE_DEADBAND:
