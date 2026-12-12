@@ -37,6 +37,28 @@ class RulesPlanner(Planner):
 
         if has("stop", "halt", "freeze"):
             return [_c("stop")]
+        # A who-question ("Who will drop it?", "Who should wave?") asks
+        # who will act, not for this robot to do it now; the bare verb in
+        # it is not a command. Anchored at the start and requiring an
+        # auxiliary (or want/need to) plus an action verb, so "Who is
+        # ready? Wave." and a trailing "Drop it, who cares?" still plan.
+        # After stop so "Who will stop?" still halts, before stand-up so
+        # "Who can stand up?" is not obeyed. Progressive "-ing" forms
+        # included so "Who is dropping it?" is covered explicitly too.
+        if re.match(r"\s*who (?:s |(?:will|would|can|could|should|must|"
+                    r"does|did|is|are|was|were) |"
+                    r"(?:wants|want|needs|need) to )?"
+                    r"(?:(?:going to|gonna|about to) )?"
+                    r"(?:wave|kick|grab|drop|release|put|place|bring|move|"
+                    r"carry|throw|pick|take|get|hold|follow|walk|go|come|"
+                    r"approach|look|face|turn|find|search|detect|see|stand|"
+                    r"greet|waving|kicking|grabbing|dropping|releasing|"
+                    r"putting|placing|bringing|moving|carrying|throwing|"
+                    r"picking|taking|getting|holding|following|walking|"
+                    r"going|coming|approaching|looking|facing|turning|"
+                    r"finding|searching|detecting|seeing|standing|"
+                    r"greeting)\b", s):
+            return []
         if has("stand up", "get up", "get back up"):
             return [_c("stand_up")]
 
