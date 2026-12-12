@@ -129,6 +129,8 @@ def test_fenced_json_parses():
     ("Kick a different ball.", []),
     ("Walk to another box.", []),
     ("Put another block in the box.", []),
+    ("Grab another wooden block.", []),
+    ("Grab a different colored block.", []),
     ("Grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
     ("Grab a block.", ["walk_toward(target=block)", "grab()"]),
     ("Another time, grab the red block.", ["walk_toward(target=red_block)", "grab()"]),
