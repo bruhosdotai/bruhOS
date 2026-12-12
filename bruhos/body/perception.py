@@ -27,6 +27,19 @@ class CameraModel:
     height: int = 480
     hfov_deg: float = 62.0
 
+    def __post_init__(self) -> None:
+        # A pinhole camera: positive frame, field of view under 180 degrees.
+        # Outside that the focal length is zero, infinite or negative, and
+        # bearing/distance silently invert (a block right of centre reads
+        # left, at a negative distance) instead of failing at startup.
+        for name in ("width", "height"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"camera {name} must be a positive number, got {value!r}")
+        if isinstance(self.hfov_deg, bool) or not isinstance(self.hfov_deg, (int, float)) \
+                or not math.isfinite(self.hfov_deg) or not 0 < self.hfov_deg < 180:
+            raise ValueError(f"camera hfov_deg must be between 0 and 180, got {self.hfov_deg!r}")
+
     @property
     def focal_px(self) -> float:
         return (self.width / 2) / math.tan(math.radians(self.hfov_deg / 2))
@@ -36,7 +49,9 @@ class CameraModel:
         return -math.degrees(math.atan((cx - self.width / 2) / self.focal_px))
 
     def distance(self, size_px: float, size_m: float) -> float | None:
-        return round(size_m * self.focal_px / size_px, 3) if size_px > 0 else None
+        if not (math.isfinite(size_px) and math.isfinite(size_m)) or size_px <= 0 or size_m <= 0:
+            return None
+        return round(size_m * self.focal_px / size_px, 3)
 
 
 class Detector(Protocol):
@@ -82,6 +97,15 @@ class LineDetector:
 
     threshold: int = 70
     band: float = 0.25
+
+    def __post_init__(self) -> None:
+        # band is the bottom fraction of the frame read for the line: 0 reads
+        # an empty strip, over 1 wraps the slice to rows above the band.
+        if isinstance(self.band, bool) or not isinstance(self.band, (int, float)) \
+                or not math.isfinite(self.band) or not 0 < self.band <= 1:
+            raise ValueError(f"line band must be a fraction in (0, 1], got {self.band!r}")
+        if isinstance(self.threshold, bool) or not isinstance(self.threshold, int) or not 0 <= self.threshold <= 255:
+            raise ValueError(f"line threshold must be an int in 0..255, got {self.threshold!r}")
 
     def read(self, frame) -> LineReading:
         import cv2
