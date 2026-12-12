@@ -1,7 +1,8 @@
 import pytest
 
-from bruhos.schemas import SkillCall, parse_call
-from bruhos.skills import SKILLS, SkillError, catalog_hash, validate
+from bruhos.body.base import Body
+from bruhos.schemas import Imu, Observation, SkillCall, Status, parse_call
+from bruhos.skills import SKILLS, SkillContext, SkillError, catalog_hash, run_skill, validate
 from bruhos.skills.registry import positional_args
 
 V01 = {"look_at", "detect", "walk_toward", "follow_line", "grab", "release", "kick", "wave", "stand_up", "stop"}
@@ -36,6 +37,24 @@ def test_shorthand_parse():
     assert parse_call("kick(foot=left)", pos) == SkillCall("kick", {"foot": "left"})
     assert parse_call("detect", pos) == SkillCall("detect", {})
 
+
+class FallsOnRelease(Body):
+    """Holding a block, upright until the release primitive runs."""
+    def __init__(self):
+        self.fallen = False
+    def observe(self):
+        return Observation(t=0, frame=0, imu=Imu(fallen=self.fallen),
+                           holding=None if self.fallen else "red_block")
+    def act(self, primitive):
+        assert primitive == "release"
+        self.fallen = True
+        return True
+    def halt(self):
+        pass
+
+def test_release_reports_a_fall_after_the_primitive():
+    out = run_skill(SkillContext(FallsOnRelease()), SkillCall("release"))
+    assert out.status is Status.FALLEN
 
 def test_catalog_hash_stable():
     assert catalog_hash() == catalog_hash()
