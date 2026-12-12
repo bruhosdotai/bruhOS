@@ -115,5 +115,26 @@ def test_joint_chunk_rejected_by_runtime_not_executed():
     assert body.world.events == []
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"base_url": 123},
+        {"model": 123},
+        {"api_key": 123},
+        {"api_key_env": 123},
+        {"api_key_env": ""},
+    ],
+)
+def test_openai_planner_rejects_non_string_settings(kwargs):
+    with pytest.raises(ValueError, match="must be a"):
+        OpenAICompatPlanner(**kwargs)
+
+
+@pytest.mark.parametrize("url", [123, ""])
+def test_lerobot_policy_rejects_non_string_url(url):
+    with pytest.raises(ValueError, match="must be a"):
+        LeRobotPolicyPlanner(url=url)
+
+
 def test_fenced_json_parses():
     assert len(parse_plan("```json\n" + json.dumps(PLAN_JSON) + "\n```")) == 5
