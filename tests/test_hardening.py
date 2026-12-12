@@ -116,3 +116,25 @@ def test_dashboard_refuses_foreign_host_headers(dashboard, host):
 @pytest.mark.parametrize("host", ["127.0.0.1:{port}", "localhost:{port}", "127.0.0.1:8876", "[::1]:{port}"])
 def test_dashboard_answers_loopback_and_ssh_tunnel(dashboard, host):
     assert _status(dashboard, host.format(port=dashboard)) == 200
+
+
+@pytest.mark.parametrize("bad", [0, -15.0, 720.0, float("nan"), float("inf"), True, "nan"])
+def test_invalid_turn_step_deg_is_rejected_at_body_load(bad):
+    # Rejected before the TonyPi SDK load / eliza bridge connect is attempted.
+    from bruhos.body.eliza_bridge import ElizaBridgeBody
+    from bruhos.body.tonypi import TonyPiBody
+
+    with pytest.raises(ValueError, match="turn_step_deg"):
+        TonyPiBody({"body": {"turn_step_deg": bad}})
+    with pytest.raises(ValueError, match="turn_step_deg"):
+        ElizaBridgeBody({"body": {"turn_step_deg": bad}})
+
+
+@pytest.mark.parametrize("bad", [0, -15.0, 720.0, float("nan"), float("inf")])
+def test_scan_fails_instead_of_crashing_on_invalid_turn_step(bad):
+    body = OffCenterLine()
+    body.turn_step_deg = bad
+    out = run_skill(SkillContext(body), SkillCall("detect", {"target": "box"}))
+    assert out.status is Status.FAILED
+    assert "turn_step_deg" in out.detail
+    assert body.acts == 0
