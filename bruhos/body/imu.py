@@ -28,7 +28,8 @@ class MPU6050:
 
     def read(self) -> Imu:
         ax, ay, az = (self._word(ACCEL_XOUT_H + 2 * i) / ACCEL_SCALE for i in range(3))
-        roll = math.degrees(math.atan2(ay, az))
+        # A reversed mounting flips both sensor x and y, so roll needs the same sign as pitch.
+        roll = math.degrees(math.atan2(ay, az)) * self.forward_sign
         pitch = math.degrees(math.atan2(-ax, math.hypot(ay, az))) * self.forward_sign
         fallen = abs(pitch) > self.fall_deg or abs(roll) > self.fall_deg
         return Imu(round(roll, 2), round(pitch, 2), fallen, (pitch > 0) if fallen else None)
