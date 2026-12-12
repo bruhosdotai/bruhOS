@@ -15,6 +15,18 @@ from bruhos.schemas import Observation
 from .openai import OpenAICompatPlanner
 
 
+def frame_data_url(frame: bytes) -> str:
+    if frame.startswith(b"\x89PNG\r\n\x1a\n"):
+        mime = "image/png"
+    elif frame.startswith(b"RIFF") and frame[8:12] == b"WEBP":
+        mime = "image/webp"
+    elif frame.startswith((b"GIF87a", b"GIF89a")):
+        mime = "image/gif"
+    else:
+        mime = "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(frame).decode()
+
+
 class QwenVLPlanner(OpenAICompatPlanner):
     name = "qwen_vl"
 
@@ -28,5 +40,6 @@ class QwenVLPlanner(OpenAICompatPlanner):
         jpeg = self.frame_provider() if self.frame_provider else None
         if not jpeg:
             return text
-        url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
-        return [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": text}]
+        return [{"type": "image_url", "image_url": {"url": frame_data_url(jpeg)}},
+                {"type": "text", "text": text}]
+        
