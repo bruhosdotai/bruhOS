@@ -127,6 +127,8 @@ def test_fenced_json_parses():
     "Why should we put the block in the box?", "Why will you stand up?",
     "Why can you follow the line?", "Why must you release it?",
     "Why do you want to grab the red block?",
+    "Why are you dropping it?", "Why are you grabbing that?",
+    "Why is she waving at strangers?", "Why are you standing up?",
 ])
 def test_rules_why_question_is_not_a_command(question):
     assert RulesPlanner().plan(question, Observation(t=0.0, frame=1), []) == []
